@@ -38,3 +38,17 @@ test('template dependencies resolve freshly without scheduled npm update PRs', (
     ),
   ).toBe(false);
 });
+
+test('generated Dependabot config skips standalone Oxfmt version updates', () => {
+  const dependabot = parse(
+    readFileSync(new URL('../templates/default/.github/dependabot.yml', import.meta.url), 'utf8'),
+  );
+  const npm = dependabot.updates.find(
+    (update: { 'package-ecosystem': string }) => update['package-ecosystem'] === 'npm',
+  );
+
+  expect(npm.ignore ?? []).toContainEqual({
+    'dependency-name': 'oxfmt',
+    'update-types': ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch'],
+  });
+});
