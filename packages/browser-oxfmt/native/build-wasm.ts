@@ -73,7 +73,7 @@ async function main() {
       /* Generate missing, stale or damaged outputs. */
     }
   }
-  assert.match(run('rustc', ['--version']), /^rustc 1\.97\.0 /);
+  assert.match(run('rustc', ['--version']), /^rustc 1\.98\.0 /);
   const env = {
     ...process.env,
     RUSTFLAGS: `--remap-path-prefix=${packageRoot}=/forge --remap-path-prefix=${process.env.CARGO_HOME ?? join(homedir(), '.cargo')}=/cargo`,
@@ -192,7 +192,7 @@ async function main() {
         buildPlatform: process.platform,
         buildArch: process.arch,
         sourceSha,
-        rustVersion: '1.97.0',
+        rustVersion: '1.98.0',
         bindingsVersion,
         buildInputs,
         cargoLockSha256: hash(await readFile(join(native, 'Cargo.lock'))),
