@@ -2,11 +2,17 @@ import { createSveltiaCollection } from '@rm-industries/content-model/sveltia';
 import type { CmsConfig } from '@sveltia/cms';
 
 import { contentModels } from '../../config/content-models/registry.ts';
-import { cmsBranding } from '../../config/site.ts';
+import { cmsBranding, cmsPublishing } from '../../config/site.ts';
 import { resolveSiteHref } from '../../lib/paths.ts';
+
+const publishModes = {
+  direct: 'simple',
+  editorial: 'editorial_workflow',
+} as const;
 
 export const sveltiaConfig = {
   load_config_file: false,
+  publish_mode: publishModes[cmsPublishing.publishMode],
   app_title: cmsBranding.appTitle,
   logo: { src: resolveSiteHref('/favicon.svg') },
   backend: {

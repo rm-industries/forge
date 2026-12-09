@@ -72,6 +72,7 @@ available without creating a project.
 | Author                   | `--author`                     | Empty                                                        |
 | Canonical URL            | `--url`                        | `https://example.com`                                        |
 | Repository               | `--repository`                 | Empty; otherwise `owner/repository`                          |
+| CMS publishing           | `--cms-publish-mode`           | `direct` (also accepts `editorial`)                          |
 | Dependency install       | `--install` / `--no-install`   | Enabled                                                      |
 | Git initialization       | `--git` / `--no-git`           | Enabled                                                      |
 | Repository root          | `--repository-root`            | Destination                                                  |

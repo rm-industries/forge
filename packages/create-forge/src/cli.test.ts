@@ -47,6 +47,8 @@ describe('CLI argument parsing', () => {
         --author <name>                  site author
         --url <url>                      absolute canonical HTTP(S) URL
         --repository <owner/repository>  GitHub repository or an empty value
+        --cms-publish-mode <mode>        CMS publishing mode (default: direct)
+                                         (choices: "direct", "editorial")
         --security-txt                   configure security.txt for a root HTTPS
                                          deployment
         --security-contact <uri>         monitored security.txt contact URI

@@ -132,3 +132,30 @@ alternative text at its rendering site.
 
 For broader command failures, use
 [quality checks and troubleshooting](quality-and-troubleshooting.md).
+
+## Editorial publishing release check
+
+The authenticated GitHub check for [#516](https://github.com/rm-industries/forge/issues/516)
+is pending for the release maintainer. Forge's generated configuration tests cover the mode mapping.
+[Sveltia 5.0.2's workflow tests][upstream-workflow-tests] cover branch creation
+and a merge waiting on a simulated GitHub status check.
+
+Before releasing this feature:
+
+1. Generate a site with `--cms-publish-mode editorial` in an authorized GitHub
+   test repository. Configure the CMS to target the test production branch.
+   Require pull requests and a CI check that runs on content edits. Enable
+   auto-merge if exercising the CMS's wait-for-checks behavior.
+2. Sign in to the deployed CMS with an editor's repository-scoped fine-grained
+   token with Contents and Pull requests read/write access. Save a distinctive
+   edit to an existing article. Confirm a draft pull request opens from
+   `cms/articles/<slug>` into the configured branch, with the rendered
+   `content(articles): update <slug>` title.
+3. Move the entry to Ready and try to publish while the required check is
+   pending or failing. Confirm the pull request stays open and the configured
+   branch still has the original article.
+4. Let the check pass, then publish if auto-merge was not queued. Confirm the
+   merged change appears on the configured branch. Record the CMS version,
+   pull request and CI run links, and merge SHA in the release evidence.
+
+[upstream-workflow-tests]: https://github.com/sveltia/sveltia-cms/blob/v5.0.2/e2e/specs/workflow/editorial-workflow.e2e.js

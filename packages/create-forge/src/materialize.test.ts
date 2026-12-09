@@ -55,7 +55,7 @@ const createTemplate = async (fixture: string) => {
   );
   await writeFile(
     join(template, 'src', 'config', 'site.ts'),
-    `export const site = {\n  name: '${templateTokens.siteName}',\n  description: '${templateTokens.description}',\n  author: '${templateTokens.author}',\n  repository: '${templateTokens.repository}',\n};\n`,
+    `export const site = {\n  name: '${templateTokens.siteName}',\n  description: '${templateTokens.description}',\n  author: '${templateTokens.author}',\n  repository: '${templateTokens.repository}',\n  cmsPublishMode: '${templateTokens.cmsPublishMode}',\n};\n`,
   );
   await writeFile(join(template, 'astro.config.ts'), `export default { site: '${templateTokens.url}' };\n`);
   await writeFile(join(template, '.github', 'actions', 'setup-project', 'action.yml'), 'existing shared fixture\n');
