@@ -1,3 +1,4 @@
+import { modelFiles } from './model-files';
 import type {
   ContentBody,
   ContentField,
@@ -308,11 +309,14 @@ export const validateContentModel = (model: ContentModel): void => {
       if (!Array.isArray(model.files) || model.files.length === 0)
         fail(`${name}.files`, 'must contain at least one named file.');
       const names = new Set<string>();
+      const paths = new Set<string>();
       for (const [index, file] of model.files.entries()) {
         const path = `${name}.files[${index}]`;
         validateFile(file, file?.body, path, `${path}.body`);
         if (names.has(file.name)) fail(`${path}.name`, `duplicates file name "${file.name}".`);
         names.add(file.name);
+        if (paths.has(file.path)) fail(`${path}.path`, `duplicates file path "${file.path}".`);
+        paths.add(file.path);
         validateEntryFields(file, path);
       }
     } else {
@@ -367,7 +371,7 @@ export const validateContentModels = (models: ContentModelRegistry<ContentModel>
     if (names.has(model.name)) fail('models', `contains duplicate collection name "${model.name}".`);
     names.add(model.name);
     if (model.storage === 'file')
-      for (const file of model.files ?? [model.file]) {
+      for (const file of modelFiles(model)) {
         if (filePaths.has(file.path)) fail(model.name, `contains duplicate file path "${file.path}".`);
         filePaths.add(file.path);
       }

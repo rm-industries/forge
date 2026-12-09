@@ -53,6 +53,11 @@ export const collections = createAstroCollections(defineModels([
         path: 'src/contact.json',
         fields: { phone: { kind: 'number', label: 'Phone', required: true } },
       },
+      {
+        name: 'optional',
+        path: 'src/optional.md',
+        fields: { title: { kind: 'string', label: 'Title' } },
+      },
     ],
   },
   {
@@ -80,6 +85,7 @@ const home = await getEntry('copy', 'home');
 const contact = await getEntry('copy', 'contact');
 const business = await getEntry('settings', 'business');
 const article = await getEntry('articles', 'first');
+if (!home || !contact || !business || !article) throw new Error('Expected fixture entries');
 const { Content } = await render(home);
 ---
 <h1>{home.data.title.toUpperCase()}</h1>
@@ -97,6 +103,8 @@ const { Content } = await render(home);
 
       await writeFile(join(root, 'src/contact.json'), '{"phone":123}');
 
+      const optional = join(root, 'src/optional.md');
+      await writeFile(optional, 'No frontmatter.\n');
       const initial = build();
       strictEqual(initial.status, 0, initial.output);
       const html = await readFile(join(root, 'dist/index.html'), 'utf8');
@@ -115,6 +123,10 @@ const home = await getEntry('copy', 'home');
 const contact = await getEntry('copy', 'contact');
 const contactByReference = await getEntry({ collection: 'copy', id: 'contact' });
 const article = await getEntry('articles', 'first');
+expectTypeOf(home).toEqualTypeOf<NonNullable<typeof home> | undefined>();
+expectTypeOf(contact).toEqualTypeOf<NonNullable<typeof contact> | undefined>();
+expectTypeOf(contactByReference).toEqualTypeOf<NonNullable<typeof contactByReference> | undefined>();
+if (!home || !contact || !contactByReference) throw new Error('Expected fixture entries');
 expectTypeOf(home.id).toEqualTypeOf<'home'>();
 expectTypeOf(home.data.title).toEqualTypeOf<string>();
 expectTypeOf(contact.data.phone).toEqualTypeOf<number>();
@@ -152,6 +164,17 @@ if (article) expectTypeOf(article.data.title).toEqualTypeOf<string>();`,
       strictEqual(invalidContact.status, 1, invalidContact.output);
       expect(invalidContact.output).toContain('collection "copy", entry "contact" (src/contact-moved.json)');
       await writeFile(contact, '{"phone":123}');
+
+      for (const frontmatter of ['scalar', 'null', '- item', 'title: [']) {
+        await writeFile(optional, `---\n${frontmatter}\n---\n`);
+        const failed = build();
+        strictEqual(failed.status, 1, failed.output);
+        expect(failed.output).toContain('collection "copy", entry "optional" (src/optional.md)');
+      }
+
+      await writeFile(optional, '---\n---\n\nEmpty frontmatter.\n');
+      const empty = build();
+      strictEqual(empty.status, 0, empty.output);
 
       for (const broken of ['{"title":', '{"title":42}', null]) {
         if (broken === null) await rm(settings);

@@ -96,11 +96,11 @@ const pages = defineModel({
 });
 ```
 
-In Astro, a literal name selects the corresponding data type.
-`getEntry('pages', 'home')` exposes `data.heading`, and
-`getEntry('pages', 'contact')` exposes `data.phone`. Changing a file's path
-preserves its entry ID. Sveltia shows the files under one collection and uses
-the fields defined for each file. File names must be unique within their
+In Astro, a literal name selects the corresponding data type. Check that
+`getEntry()` returned an entry before reading its data. The `home` entry exposes
+`data.heading` and the `contact` entry exposes `data.phone`. Changing a file's
+path preserves its entry ID. Sveltia shows the files under one collection and
+uses the fields defined for each file. File names must be unique within their
 collection, and file paths must be unique across the registry.
 
 Existing folder definitions work without migration.

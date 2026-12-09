@@ -8,7 +8,9 @@ import { glob, type Loader } from 'astro/loaders';
 import { parseFrontmatter } from 'astro/markdown';
 import { z } from 'astro/zod';
 import type { CollectionEntry, CollectionKey } from 'astro:content';
+import { isMap, parseDocument } from 'yaml';
 
+import { modelFiles } from '../model-files';
 import type {
   ContentCollectionModel,
   ContentField,
@@ -81,13 +83,13 @@ declare module 'astro:content' {
   export function getEntry<const Collection extends CollectionKey, const Id extends NamedFileId<NoInfer<Collection>>>(
     collection: Collection,
     id: Id,
-  ): Promise<NamedFileEntry<Collection, Id>>;
+  ): Promise<NamedFileEntry<Collection, Id> | undefined>;
 
   // @ts-ignore Astro's unsynced fallback declares getEntry as a const.
   export function getEntry<
     const Collection extends CollectionKey,
     const Id extends NamedFileId<NoInfer<Collection>>,
-  >(entry: { collection: Collection; id: Id }): Promise<NamedFileEntry<Collection, Id>>;
+  >(entry: { collection: Collection; id: Id }): Promise<NamedFileEntry<Collection, Id> | undefined>;
 }
 
 const parseDate = (value: unknown) => {
@@ -208,7 +210,7 @@ const createFileLoader = (model: Extract<ContentModel, { storage: 'file' }>): Lo
   name: 'forge-file-collection',
   async load({ config, collection, store, parseData, renderMarkdown, watcher, logger }) {
     const root = fileURLToPath(config.root);
-    const files = (model.files ?? [{ ...model.file, body: model.body }]).map((file) => ({
+    const files = modelFiles(model).map((file) => ({
       ...file,
       filePath: resolve(root, file.path),
     }));
@@ -218,8 +220,15 @@ const createFileLoader = (model: Extract<ContentModel, { storage: 'file' }>): Lo
         // Read and validate on every sync so a previous build cannot hide a broken file.
         const source = await readFile(filePath, 'utf8');
         const parsed = path.endsWith('.md') ? parseFrontmatter(source) : undefined;
-        if (parsed && /^\s*(---|\+\+\+)[\t ]*\r?\n/u.test(source) && !parsed.rawFrontmatter)
-          throw new Error('Unclosed Markdown frontmatter.');
+        if (parsed) {
+          const fence = /^\s*(---|\+\+\+)[\t ]*\r?\n/u.exec(source)?.[1];
+          if (fence && !parsed.rawFrontmatter) throw new Error('Unclosed Markdown frontmatter.');
+          if (fence === '---') {
+            // Astro normalizes scalar YAML to an empty object. Check the root before accepting it.
+            const { contents } = parseDocument(parsed.rawFrontmatter);
+            if (contents !== null && !isMap(contents)) throw new Error('Expected a record of content fields.');
+          }
+        }
         const raw: unknown = parsed ? parsed.frontmatter : JSON.parse(source);
         if (!raw || typeof raw !== 'object' || Array.isArray(raw))
           throw new Error('Expected a record of content fields.');

@@ -1,5 +1,6 @@
 import type { EntryCollection, Field, FileCollection } from '@sveltia/cms';
 
+import { modelFiles } from '../model-files';
 import type { ContentBody, ContentField, ContentFields, ContentModel, ContentModelRegistry } from '../types';
 import { validateContentModel, validateContentModels } from '../validation';
 
@@ -159,13 +160,12 @@ export function createSveltiaCollection(
   };
 
   if (model.storage === 'file') {
-    const files = model.files ?? [{ ...model.file, fields: model.fields, body: model.body }];
     return {
       name: model.name,
       label: model.label,
       create: false,
       delete: false,
-      files: files.map((file, index) => ({
+      files: modelFiles(model).map((file, index) => ({
         name: file.name,
         label: file.label,
         file: file.path,
