@@ -7,13 +7,16 @@ import { defineCollection, type SchemaContext } from 'astro/content/config';
 import { glob, type Loader } from 'astro/loaders';
 import { parseFrontmatter } from 'astro/markdown';
 import { z } from 'astro/zod';
+import type { CollectionEntry, CollectionKey } from 'astro:content';
 
 import type {
   ContentCollectionModel,
   ContentField,
-  ContentFileCollectionModel,
+  ContentFields,
   ContentModel,
   ContentModelRegistry,
+  ContentNamedFileCollectionModel,
+  NamedContentFile,
 } from '../types';
 import { validateContentModel, validateContentModels } from '../validation';
 
@@ -47,7 +50,45 @@ export type AstroFieldsOutput<Fields extends Record<string, ContentField>> = {
   [Name in keyof Fields]: AstroFieldOutput<Fields[Name]>;
 };
 
-export type AstroModelData<Model extends ContentModel> = AstroFieldsOutput<Model['fields']>;
+declare const fileId: unique symbol;
+
+type AstroFileData<File extends NamedContentFile> = File extends NamedContentFile
+  ? AstroFieldsOutput<File['fields']> & { readonly [fileId]?: File['name'] }
+  : never;
+
+export type AstroModelData<Model extends ContentModel> = Model extends ContentNamedFileCollectionModel
+  ? AstroFileData<Model['files'][number]>
+  : Model extends { fields: infer Fields extends ContentFields }
+    ? AstroFieldsOutput<Fields>
+    : never;
+
+type NamedFileId<Collection extends CollectionKey, Data = CollectionEntry<Collection>['data']> = Data extends {
+  readonly [fileId]?: infer Id extends string;
+}
+  ? Id
+  : never;
+
+type NamedFileEntry<Collection extends CollectionKey, Id extends string> = Id extends string
+  ? Omit<CollectionEntry<Collection>, 'id' | 'data'> & {
+      id: Id;
+      data: Omit<Extract<CollectionEntry<Collection>['data'], { readonly [fileId]?: Id }>, typeof fileId>;
+    }
+  : never;
+
+// Astro has one schema per collection. Connect each named schema branch to its entry ID.
+declare module 'astro:content' {
+  // @ts-ignore Astro's unsynced fallback declares getEntry as a const.
+  export function getEntry<const Collection extends CollectionKey, const Id extends NamedFileId<NoInfer<Collection>>>(
+    collection: Collection,
+    id: Id,
+  ): Promise<NamedFileEntry<Collection, Id>>;
+
+  // @ts-ignore Astro's unsynced fallback declares getEntry as a const.
+  export function getEntry<
+    const Collection extends CollectionKey,
+    const Id extends NamedFileId<NoInfer<Collection>>,
+  >(entry: { collection: Collection; id: Id }): Promise<NamedFileEntry<Collection, Id>>;
+}
 
 const parseDate = (value: unknown) => {
   if (typeof value === 'string') return new Date(value);
@@ -152,61 +193,74 @@ export const createAstroSchema = <const Model extends ContentModel>(
 ): z.ZodType<AstroModelData<Model>> => {
   validateContentModel(model);
 
+  if (model.storage === 'file' && model.files) {
+    const toSchema = (file: NamedContentFile) =>
+      z.object({ id: z.literal(file.name), data: createAstroFieldsSchema(file.fields, context.image) });
+    const [first, ...rest] = model.files;
+    return z
+      .discriminatedUnion('id', [toSchema(first), ...rest.map(toSchema)])
+      .transform((entry) => entry.data) as z.ZodType<AstroModelData<Model>>;
+  }
   return createAstroFieldsSchema(model.fields, context.image) as z.ZodType<AstroModelData<Model>>;
 };
 
-const createFileLoader = (model: ContentFileCollectionModel): Loader => ({
+const createFileLoader = (model: Extract<ContentModel, { storage: 'file' }>): Loader => ({
   name: 'forge-file-collection',
   async load({ config, collection, store, parseData, renderMarkdown, watcher, logger }) {
-    const { name: id, path } = model.file;
-    const filePath = resolve(fileURLToPath(config.root), path);
-    const markdown = path.endsWith('.md');
+    const root = fileURLToPath(config.root);
+    const files = (model.files ?? [{ ...model.file, body: model.body }]).map((file) => ({
+      ...file,
+      filePath: resolve(root, file.path),
+    }));
 
-    const load = async () => {
+    const loadEntry = async ({ name: id, path, body: bodyModel, filePath }: (typeof files)[number]) => {
       try {
         // Read and validate on every sync so a previous build cannot hide a broken file.
         const source = await readFile(filePath, 'utf8');
-        const parsed = markdown ? parseFrontmatter(source) : undefined;
+        const parsed = path.endsWith('.md') ? parseFrontmatter(source) : undefined;
         if (parsed && /^\s*(---|\+\+\+)[\t ]*\r?\n/u.test(source) && !parsed.rawFrontmatter)
           throw new Error('Unclosed Markdown frontmatter.');
         const raw: unknown = parsed ? parsed.frontmatter : JSON.parse(source);
         if (!raw || typeof raw !== 'object' || Array.isArray(raw))
           throw new Error('Expected a record of content fields.');
         const body = parsed?.content;
-        if (model.body?.required && !body?.trim()) throw new Error('Markdown body is required.');
+        if (bodyModel?.required && !body?.trim()) throw new Error('Markdown body is required.');
 
-        const data = await parseData({ id, data: raw as Record<string, unknown>, filePath });
+        const fields = raw as Record<string, unknown>;
+        const data = await parseData({ id, data: model.files ? { id, data: fields } : fields, filePath });
         const entry = { id, data, filePath: path };
-        if (body === undefined) {
-          store.clear();
-          store.set(entry);
-          return;
-        }
+        if (body === undefined) return entry;
 
         const rendered = await renderMarkdown(body, { fileURL: pathToFileURL(filePath) });
         const assetImports = rendered.metadata?.imagePaths;
-        store.clear();
-        store.set({ ...entry, body, rendered, ...(assetImports && { assetImports }) });
+        return { ...entry, body, rendered, ...(assetImports && { assetImports }) };
       } catch (cause) {
         const detail = cause instanceof Error ? cause.message : String(cause);
         throw new AstroContentAdapterError(
           `Failed to load collection "${collection}", entry "${id}" (${path}): ${detail}`,
-          {
-            cause,
-          },
+          { cause },
         );
       }
     };
 
-    await load();
-    watcher?.add(filePath);
+    const entries = await Promise.all(files.map(loadEntry));
+    store.clear();
+    for (const entry of entries) store.set(entry);
+
+    watcher?.add(files.map((file) => file.filePath));
     let reload = Promise.resolve();
     watcher?.on('all', (event, changedPath) => {
-      if (changedPath !== filePath || !['add', 'change', 'unlink'].includes(event)) return;
-      reload = reload.then(load).catch((error: Error) => {
-        store.delete(id);
-        logger.error(error.message);
-      });
+      if (!['add', 'change', 'unlink'].includes(event)) return;
+      const file = files.find(({ filePath }) => filePath === changedPath);
+      if (!file) return;
+      reload = reload
+        .then(async () => {
+          store.set(await loadEntry(file));
+        })
+        .catch((error: Error) => {
+          store.delete(file.name);
+          logger.error(error.message);
+        });
     });
   },
 });

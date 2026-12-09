@@ -73,6 +73,36 @@ Pass the model to the same adapters as a folder collection. In Astro,
 loaded successfully before. In Sveltia, the file is editable and the collection
 disables creation and deletion.
 
+Use `files` when several fixed entries belong in one collection. Each entry
+defines its own `fields` and can define a `body` for Markdown.
+
+```ts
+const pages = defineModel({
+  name: 'pages',
+  label: 'Pages',
+  storage: 'file',
+  files: [
+    {
+      name: 'home',
+      path: 'src/content/home.md',
+      fields: { heading: { kind: 'string', label: 'Heading', required: true } },
+    },
+    {
+      name: 'contact',
+      path: 'src/content/contact.json',
+      fields: { phone: { kind: 'string', label: 'Phone', required: true } },
+    },
+  ],
+});
+```
+
+In Astro, a literal name selects the corresponding data type.
+`getEntry('pages', 'home')` exposes `data.heading`, and
+`getEntry('pages', 'contact')` exposes `data.phone`. Changing a file's path
+preserves its entry ID. Sveltia shows the files under one collection and uses
+the fields defined for each file. File names must be unique within their
+collection, and file paths must be unique across the registry.
+
 Existing folder definitions work without migration.
 
 ## Semantics

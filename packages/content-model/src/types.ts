@@ -116,14 +116,32 @@ export interface ContentCollectionModel extends CollectionModelBase {
 
 export interface ContentFileCollectionModel extends CollectionModelBase {
   storage: 'file';
-  file: {
-    name: string;
-    path: string;
-    label?: string;
-  };
+  file: ContentFile;
+  files?: never;
 }
 
-export type ContentModel = ContentCollectionModel | ContentFileCollectionModel;
+interface ContentFile {
+  name: string;
+  path: string;
+  label?: string;
+}
+
+export interface NamedContentFile extends ContentFile {
+  fields: ContentFields;
+  body?: ContentBody;
+}
+
+export interface ContentNamedFileCollectionModel {
+  name: string;
+  label: string;
+  storage: 'file';
+  files: readonly [NamedContentFile, ...NamedContentFile[]];
+  file?: never;
+  fields?: never;
+  body?: never;
+}
+
+export type ContentModel = ContentCollectionModel | ContentFileCollectionModel | ContentNamedFileCollectionModel;
 
 export type ContentModelRegistry<Model extends ContentModel = ContentCollectionModel> = readonly Model[];
 

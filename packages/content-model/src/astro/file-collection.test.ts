@@ -1,7 +1,7 @@
 import { strictEqual } from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,9 +41,19 @@ export const collections = createAstroCollections(defineModels([
     name: 'copy',
     label: 'Page copy',
     storage: 'file',
-    file: { name: 'home', path: 'src/copy.md' },
-    body: { name: 'body', label: 'Body', required: true },
-    fields,
+    files: [
+      {
+        name: 'home',
+        path: 'src/copy.md',
+        body: { name: 'body', label: 'Body', required: true },
+        fields,
+      },
+      {
+        name: 'contact',
+        path: 'src/contact.json',
+        fields: { phone: { kind: 'number', label: 'Phone', required: true } },
+      },
+    ],
   },
   {
     name: 'settings',
@@ -67,11 +77,13 @@ export const collections = createAstroCollections(defineModels([
         `---
 import { getEntry, render } from 'astro:content';
 const home = await getEntry('copy', 'home');
+const contact = await getEntry('copy', 'contact');
 const business = await getEntry('settings', 'business');
 const article = await getEntry('articles', 'first');
 const { Content } = await render(home);
 ---
 <h1>{home.data.title.toUpperCase()}</h1>
+<p>{contact.id}: {contact.data.phone + 1}</p>
 <p>{business.data.title}</p>
 <p>{article.data.title}</p>
 <Content />`,
@@ -83,10 +95,13 @@ const { Content } = await render(home);
       const valid = '{"title":"Business"}';
       await writeFile(settings, valid);
 
+      await writeFile(join(root, 'src/contact.json'), '{"phone":123}');
+
       const initial = build();
       strictEqual(initial.status, 0, initial.output);
       const html = await readFile(join(root, 'dist/index.html'), 'utf8');
       expect(html).toContain('<h1>HOME</h1>');
+      expect(html).toContain('<p>contact: 124</p>');
       expect(html).toContain('<p>Business</p>');
       expect(html).toContain('<p>First article</p>');
       expect(html).toContain('Welcome <strong>home</strong>.');
@@ -97,11 +112,16 @@ const { Content } = await render(home);
 import { expectTypeOf } from 'vitest';
 
 const home = await getEntry('copy', 'home');
+const contact = await getEntry('copy', 'contact');
+const contactByReference = await getEntry({ collection: 'copy', id: 'contact' });
 const article = await getEntry('articles', 'first');
-if (home && article) {
-  expectTypeOf(home.data.title).toEqualTypeOf<string>();
-  expectTypeOf(article.data.title).toEqualTypeOf<string>();
-}`,
+expectTypeOf(home.id).toEqualTypeOf<'home'>();
+expectTypeOf(home.data.title).toEqualTypeOf<string>();
+expectTypeOf(contact.data.phone).toEqualTypeOf<number>();
+expectTypeOf(contactByReference.data.phone).toEqualTypeOf<number>();
+// @ts-expect-error Contact has no title field.
+contact.data.title;
+if (article) expectTypeOf(article.data.title).toEqualTypeOf<string>();`,
       );
       const types = run(
         tsc,
@@ -118,6 +138,20 @@ if (home && article) {
         'src/types.ts',
       );
       strictEqual(types.status, 0, types.output);
+
+      const config = join(root, 'src/content.config.ts');
+      await rename(join(root, 'src/contact.json'), join(root, 'src/contact-moved.json'));
+      await writeFile(config, (await readFile(config, 'utf8')).replace('src/contact.json', 'src/contact-moved.json'));
+      const moved = build();
+      strictEqual(moved.status, 0, moved.output);
+      expect(await readFile(join(root, 'dist/index.html'), 'utf8')).toContain('<p>contact: 124</p>');
+
+      const contact = join(root, 'src/contact-moved.json');
+      await writeFile(contact, '{"title":"Wrong schema"}');
+      const invalidContact = build();
+      strictEqual(invalidContact.status, 1, invalidContact.output);
+      expect(invalidContact.output).toContain('collection "copy", entry "contact" (src/contact-moved.json)');
+      await writeFile(contact, '{"phone":123}');
 
       for (const broken of ['{"title":', '{"title":42}', null]) {
         if (broken === null) await rm(settings);

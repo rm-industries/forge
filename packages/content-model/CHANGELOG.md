@@ -6,6 +6,8 @@ All notable changes to `@rm-industries/content-model` are documented here.
 
 - Add named Markdown and JSON file collections with typed, build-validated Astro
   entries and edit-only Sveltia configuration.
+- Support several named files per collection, each with its own fields and Astro
+  entry type. Validate unique entry names and file paths.
 - Existing folder definitions and adapter usage require no migration.
 
 ## 1.1.15

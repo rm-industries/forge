@@ -319,3 +319,47 @@ test('exposes one existing file for editing with creation and deletion disabled'
     ],
   });
 });
+
+test('uses each named file’s fields within one Sveltia collection', () => {
+  const model = defineModel({
+    name: 'pages',
+    label: 'Pages',
+    storage: 'file',
+    files: [
+      {
+        name: 'home',
+        path: 'src/home.md',
+        fields: { title: { kind: 'string', label: 'Title' } },
+        body: { name: 'body', label: 'Body', required: true },
+      },
+      {
+        name: 'contact',
+        path: 'src/contact.json',
+        fields: { phone: { kind: 'string', label: 'Phone', required: true } },
+      },
+    ],
+  });
+
+  expect(createSveltiaCollection(model)).toMatchObject({
+    name: 'pages',
+    create: false,
+    delete: false,
+    files: [
+      {
+        name: 'home',
+        file: 'src/home.md',
+        format: 'frontmatter',
+        fields: [
+          { name: 'title', label: 'Title' },
+          { name: 'body', widget: 'richtext', required: true },
+        ],
+      },
+      {
+        name: 'contact',
+        file: 'src/contact.json',
+        format: 'json',
+        fields: [{ name: 'phone', label: 'Phone', required: true }],
+      },
+    ],
+  });
+});

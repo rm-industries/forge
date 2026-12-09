@@ -1,6 +1,6 @@
 import type { EntryCollection, Field, FileCollection } from '@sveltia/cms';
 
-import type { ContentField, ContentFileCollectionModel, ContentModel, ContentModelRegistry } from '../types';
+import type { ContentBody, ContentField, ContentFields, ContentModel, ContentModelRegistry } from '../types';
 import { validateContentModel, validateContentModels } from '../validation';
 
 export interface SveltiaFieldCustomizationContext {
@@ -129,7 +129,7 @@ const createSveltiaField = (
 
 type EditableFileCollection = FileCollection & { create: false; delete: false };
 
-type SveltiaCollection<Model extends ContentModel> = Model extends ContentFileCollectionModel
+type SveltiaCollection<Model extends ContentModel> = Model extends { storage: 'file' }
   ? EditableFileCollection
   : EntryCollection;
 
@@ -143,35 +143,36 @@ export function createSveltiaCollection(
 ): EntryCollection | EditableFileCollection {
   validateContentModel(model);
 
-  const fields = Object.entries(model.fields).map(([name, field]) =>
-    createSveltiaField(name, field, model.name, `${model.name}.fields.${name}`, options.customizeField),
-  );
-  if (model.body)
-    fields.push({
-      name: model.body.name,
-      label: model.body.label,
-      widget: 'richtext',
-      required: model.body.required ?? false,
-      after_input: model.body.help,
-    });
+  const buildFields = ({ fields, body }: { fields: ContentFields; body?: ContentBody | undefined }, path: string) => {
+    const generated = Object.entries(fields).map(([name, field]) =>
+      createSveltiaField(name, field, model.name, `${path}.fields.${name}`, options.customizeField),
+    );
+    if (body)
+      generated.push({
+        name: body.name,
+        label: body.label,
+        widget: 'richtext',
+        required: body.required ?? false,
+        after_input: body.help,
+      });
+    return generated;
+  };
 
   if (model.storage === 'file') {
-    const { file } = model;
+    const files = model.files ?? [{ ...model.file, fields: model.fields, body: model.body }];
     return {
       name: model.name,
       label: model.label,
       create: false,
       delete: false,
-      files: [
-        {
-          name: file.name,
-          label: file.label,
-          file: file.path,
-          format: file.path.endsWith('.json') ? 'json' : 'frontmatter',
-          summary: options.summary,
-          fields,
-        },
-      ],
+      files: files.map((file, index) => ({
+        name: file.name,
+        label: file.label,
+        file: file.path,
+        format: file.path.endsWith('.json') ? 'json' : 'frontmatter',
+        summary: options.summary,
+        fields: buildFields(file, model.files ? `${model.name}.files[${index}]` : model.name),
+      })),
     };
   }
 
@@ -183,7 +184,7 @@ export function createSveltiaCollection(
     slug: model.slug,
     identifier_field: model.entryLabelField,
     summary: options.summary,
-    fields,
+    fields: buildFields(model, model.name),
   };
 
   if (model.format) {

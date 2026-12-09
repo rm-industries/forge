@@ -395,3 +395,32 @@ test.each([
     }),
   ).toThrow(`settings.file.path: ${message}`);
 });
+
+test('rejects duplicate entry names within a file collection', () => {
+  const fields = { phone: { kind: 'string', label: 'Phone' } } as const;
+  const first = { name: 'contact', path: 'src/contact.json', fields };
+  expect(() =>
+    defineModel({
+      name: 'pages',
+      label: 'Pages',
+      storage: 'file',
+      files: [first, { ...first, path: 'src/other.json' }],
+    }),
+  ).toThrow('pages.files[1].name: duplicates file name "contact"');
+});
+
+test('rejects duplicate file paths across the registry', () => {
+  const file = { name: 'contact', path: 'src/contact.json' };
+  const fields = { phone: { kind: 'string', label: 'Phone' } } as const;
+  expect(() =>
+    defineModels([
+      { name: 'site', label: 'Site', storage: 'file', file, fields },
+      {
+        name: 'pages',
+        label: 'Pages',
+        storage: 'file',
+        files: [{ ...file, name: 'details', fields }],
+      },
+    ]),
+  ).toThrow('pages: contains duplicate file path "src/contact.json"');
+});
