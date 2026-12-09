@@ -48,7 +48,7 @@
     "quality:native": "node native/build-wasm.ts --check"
   },
   "dependencies": {
-    "editorconfig": "4.0.1"
+    "editorconfig": "4.0.3"
   },
   "peerDependencies": {
     "oxfmt": "0.78.0"
