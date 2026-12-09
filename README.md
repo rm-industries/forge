@@ -219,10 +219,15 @@ evidence complete, including current required audits and affected support lanes.
 
 Run `node packages/create-forge/scripts/test-generated-cms.ts` after
 `npm ci`. The check packs the generator and content-model candidate, generates
-a disposable site, and installs Chromium. Sveltia saves a fixed page and a
-folder article through its local repository backend. The check compares the
-saved files with the generated project's Oxfmt CLI, checks their frontmatter
-order, and rebuilds the page with the saved singleton.
+a disposable site, rehearses a coordinated browser formatter and Oxfmt upgrade,
+and installs Chromium. Sveltia saves a Markdown singleton, a JSON singleton,
+and a Markdown folder article through its local repository backend. The check
+compares the Markdown files with CLI formatting, checks their frontmatter order,
+and rebuilds the page with the saved singleton data.
+
+Generated Dependabot configuration leaves routine formatter version updates to
+maintainers. Update `oxfmt` and `@rm-industries/browser-oxfmt` together and replay
+the generated CMS check to confirm that their engine versions match.
 
 The starter's existing content-model range accepts 1.2.0. After the grouped
 file model is published, rerun the check with `--registry` to verify that a

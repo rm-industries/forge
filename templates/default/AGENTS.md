@@ -17,7 +17,7 @@ the caller supplies. Import the component into the pages or layouts that use it.
 
 ## Where to edit
 
-- Edit [src/config/site.ts](src/config/site.ts) for site identity and navigation.
+- Edit [src/config/site.ts](src/config/site.ts) for site identity, navigation, and the `cmsPublishing` setting.
 - Add or edit routes in `src/pages/`.
 - Put Markdown articles in `src/content/articles/`. Match the existing front
   matter and set `draft: false` for articles that should appear in production.

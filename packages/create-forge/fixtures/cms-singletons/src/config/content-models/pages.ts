@@ -16,6 +16,14 @@ export const pagesModel = defineModel({
       body: { name: 'body', label: 'Body' },
     },
     {
+      name: 'hours',
+      path: 'src/content/hours.json',
+      label: 'Opening hours',
+      fields: {
+        summary: { kind: 'string', label: 'Summary', required: true },
+      },
+    },
+    {
       name: 'contact',
       path: 'src/content/contact.md',
       label: 'Contact details',

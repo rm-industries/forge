@@ -455,7 +455,8 @@ project-relative path and passing its descriptor to
 `frontmatterOrderFromModel`. The rule follows the order of that file's
 `fields` keys, so `summary` comes before `heading` here. The Markdown body is
 separate, and unknown keys follow the modeled keys. JSON files need no
-Markdownlint override.
+Markdownlint override. Sveltia saves JSON with its native serializer. The
+browser Oxfmt integration formats Markdown saves.
 
 ## CI ownership
 

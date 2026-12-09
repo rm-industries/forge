@@ -32,6 +32,9 @@ try {
   const site = join(fixture, 'site');
   npm(fixture, 'install', '--ignore-scripts', '--no-audit', '--no-fund', cli);
   command(fixture, join(fixture, 'node_modules/.bin/create-forge'), [site, '--yes', '--no-install', '--no-git']);
+  // Rehearse a coordinated upgrade from a known compatible pair in a generated project.
+  npm(site, 'install', '--save-exact', 'oxfmt@0.74.0', '@rm-industries/browser-oxfmt@0.1.2');
+  npm(site, 'install', '--save-exact', 'oxfmt@0.78.0', '@rm-industries/browser-oxfmt@0.1.4');
   npm(site, 'install', '--save-dev', '--save-exact', markdownlintRule);
   const { version } = JSON.parse(readFileSync(join(root, 'packages/content-model/package.json'), 'utf8'));
   const registry = process.argv.includes('--registry');
@@ -41,6 +44,8 @@ try {
   if ('path' in release) npm(site, 'install', '--save-exact', release.path);
   npm(site, 'ci');
   const lock = JSON.parse(readFileSync(join(site, 'package-lock.json'), 'utf8'));
+  assert.equal(lock.packages['node_modules/oxfmt'].version, '0.78.0');
+  assert.equal(lock.packages['node_modules/@rm-industries/browser-oxfmt'].version, '0.1.4');
   const installed = lock.packages[`node_modules/${model}`];
   assert.equal(installed.version, release.version);
   assert.equal(installed.integrity, release.integrity);
@@ -85,7 +90,8 @@ try {
   }
   npm(site, 'run', 'build');
   assert.match(readFileSync(join(site, 'dist/cms-business/index.html'), 'utf8'), /<p>Saved business summary<\/p>/u);
-  console.log('Both CMS saves match CLI formatting and lint order. Astro rebuilt using the saved singleton.');
+  assert.match(readFileSync(join(site, 'dist/cms-business/index.html'), 'utf8'), /<p>Saved opening hours<\/p>/u);
+  console.log('Markdown saves match CLI formatting and lint order. Astro rebuilt with the saved Markdown and JSON.');
 } finally {
   rmSync(fixture, { recursive: true, force: true });
 }

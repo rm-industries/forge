@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 import { resolvePreviewPath } from './support/site';
 
-test('local CMS saves a fixed page and an article with CLI formatting', async ({ page }) => {
+test('local CMS saves Markdown and JSON entries', async ({ page }) => {
   const entries = [
     {
       path: 'src/content/business.md',
@@ -14,6 +14,13 @@ test('local CMS saves a fixed page and an article with CLI formatting', async ({
       field: 'Summary',
       body: '# Saved content\n\nSaved body.',
       saved: 'Saved business summary',
+    },
+    {
+      path: 'src/content/hours.json',
+      collection: 'Pages',
+      entry: 'Opening hours',
+      field: 'Summary',
+      saved: 'Saved opening hours',
     },
     {
       path: 'src/content/articles/cms-article.md',
@@ -51,16 +58,22 @@ test('local CMS saves a fixed page and an article with CLI formatting', async ({
 
   await page.getByRole('button', { name: 'Work with Local Repository' }).click();
   const editor = page.getByRole('group', { name: 'Content Editor' });
-  // Save only after both entries pass, so a Playwright retry starts with the original seeds.
+  // Export files only after all entries pass, so a Playwright retry starts with the original seeds.
   const outputs = new Map<string, string>();
+  let activeCollection: string | undefined;
   for (const { path, collection, entry, field, body, saved } of entries) {
-    await page.getByRole('treeitem', { name: new RegExp(`^${collection}\\b`) }).click();
+    if (collection !== activeCollection) {
+      await page.getByRole('treeitem', { name: new RegExp(`^${collection}\\b`) }).click();
+      activeCollection = collection;
+    }
     await page.getByRole('row', { name: new RegExp(entry) }).click();
     await editor.getByRole('textbox', { name: field, exact: true }).fill(saved);
-    await editor.getByRole('button', { name: 'Edit in Markdown', exact: true }).click();
-    await editor
-      .getByRole('textbox', { name: 'Body', exact: true })
-      .fill(`${body}\n\n\`\`\`js\nconst value={hello:"world"};\n\`\`\`\n`);
+    if (body !== undefined) {
+      await editor.getByRole('button', { name: 'Edit in Markdown', exact: true }).click();
+      await editor
+        .getByRole('textbox', { name: 'Body', exact: true })
+        .fill(`${body}\n\n\`\`\`js\nconst value={hello:"world"};\n\`\`\`\n`);
+    }
     await editor.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(editor).not.toBeVisible();
 
@@ -71,14 +84,18 @@ test('local CMS saves a fixed page and an article with CLI formatting', async ({
       for (const part of parts) folder = await folder.getDirectoryHandle(part);
       return (await (await folder.getFileHandle(name)).getFile()).text();
     }, path);
-    expect(source).toContain(`${field.toLowerCase()}: ${saved}`);
-    expect(source).toContain("const value = { hello: 'world' };");
-    expect(source).toBe(
-      execFileSync('node_modules/.bin/oxfmt', ['--stdin-filepath', path], {
-        input: source,
-        encoding: 'utf8',
-      }),
-    );
+    if (body === undefined) {
+      expect(JSON.parse(source)).toEqual({ summary: saved });
+    } else {
+      expect(source).toContain(`${field.toLowerCase()}: ${saved}`);
+      expect(source).toContain("const value = { hello: 'world' };");
+      expect(source).toBe(
+        execFileSync('node_modules/.bin/oxfmt', ['--stdin-filepath', path], {
+          input: source,
+          encoding: 'utf8',
+        }),
+      );
+    }
     outputs.set(path, source);
   }
 

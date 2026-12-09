@@ -244,7 +244,7 @@ for (const mode of [
         return route.abort();
       });
       await editor.getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(page.getByRole('alertdialog')).toContainText('Article formatting failed');
+      await expect(page.getByRole('alertdialog')).toContainText('Content formatting failed');
       if (mode === 'trap') await expect(page.getByRole('alertdialog')).toContainText(/unreachable/i);
       expect(await read()).toBe(initial);
       await page.getByRole('alertdialog').getByRole('button', { name: 'OK', exact: true }).press('Enter');

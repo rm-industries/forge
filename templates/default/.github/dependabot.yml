@@ -22,9 +22,14 @@ updates:
 
   - package-ecosystem: npm
     directory: /
-    # Update the CLI with the browser formatter, whose embedded engine must match it exactly.
+    # Update these packages together by hand. The browser engine must match the CLI exactly.
     ignore:
       - dependency-name: oxfmt
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: '@rm-industries/browser-oxfmt'
         update-types:
           - version-update:semver-major
           - version-update:semver-minor
