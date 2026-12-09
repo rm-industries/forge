@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- Update the native Oxfmt engine from 0.78.0 to 0.82.0.
+
 ## 0.1.4
 
 - Update the EditorConfig runtime dependency and locked Rust build dependencies.

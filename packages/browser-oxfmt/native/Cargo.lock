@@ -286,35 +286,35 @@ dependencies = [
 
 [[package]]
 name = "oxc-css-parser"
-version = "0.0.21"
+version = "0.0.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "feac027dd27017bf6f79dffd74928f3ec6c1f2b56068803bd6fdbc6bb0798219"
+checksum = "0e665326c7a9f9c26c92b5facc9f842bea18a0693fc730ceee860c9082f9e468"
 dependencies = [
  "oxc_allocator",
 ]
 
 [[package]]
 name = "oxc-markdown-parser"
-version = "0.0.4"
+version = "0.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13691b88414d375b51238d171794143303f676ced5a600f8f64e6f7fa4271ba3"
+checksum = "8f18fc4b6caef44f81d0aea65b7cc76d9211bfde9a7e410d353a417dada604f5"
 dependencies = [
  "oxc_allocator",
 ]
 
 [[package]]
 name = "oxc-yaml-parser"
-version = "0.0.8"
+version = "0.0.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7909b626031c9f06dc94fdcdf16b439196d209399fa094db85148c4098c6fc3"
+checksum = "bc01004cb7510c55ca63cacff6222877f1a9e57af40f2bf08a1b125f887504ee"
 dependencies = [
  "oxc_allocator",
 ]
 
 [[package]]
 name = "oxc_allocator"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "allocator-api2",
  "hashbrown",
@@ -324,8 +324,8 @@ dependencies = [
 
 [[package]]
 name = "oxc_ast"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "bitflags",
  "oxc_allocator",
@@ -341,8 +341,8 @@ dependencies = [
 
 [[package]]
 name = "oxc_ast_macros"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "phf",
  "proc-macro2",
@@ -351,14 +351,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxc_ast_visit"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
+dependencies = [
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_span",
+ "oxc_syntax",
+]
+
+[[package]]
 name = "oxc_data_structures"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 
 [[package]]
 name = "oxc_diagnostics"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "bytecount",
  "cow-utils",
@@ -374,14 +385,15 @@ dependencies = [
 
 [[package]]
 name = "oxc_ecmascript"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "itoa",
  "memchr",
  "num-bigint",
  "num-traits",
  "oxc_ast",
+ "oxc_ast_visit",
  "oxc_data_structures",
  "oxc_span",
  "oxc_str",
@@ -391,19 +403,18 @@ dependencies = [
 
 [[package]]
 name = "oxc_estree"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 
 [[package]]
 name = "oxc_formatter"
-version = "0.78.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.82.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "cow-utils",
  "fast-glob",
  "itoa",
  "markdown",
- "memchr",
  "natord",
  "nodejs-built-in-modules",
  "oxc_allocator",
@@ -424,13 +435,14 @@ dependencies = [
 
 [[package]]
 name = "oxc_formatter_core"
-version = "0.78.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.82.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "cow-utils",
  "memchr",
  "oxc_allocator",
  "oxc_data_structures",
+ "oxc_diagnostics",
  "oxc_span",
  "rustc-hash",
  "unicode-width",
@@ -438,8 +450,8 @@ dependencies = [
 
 [[package]]
 name = "oxc_formatter_css"
-version = "0.78.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.82.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "cow-utils",
  "oxc-css-parser",
@@ -454,8 +466,8 @@ dependencies = [
 
 [[package]]
 name = "oxc_formatter_markdown"
-version = "0.78.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.82.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "cow-utils",
  "oxc-markdown-parser",
@@ -469,7 +481,7 @@ dependencies = [
 [[package]]
 name = "oxc_formatter_tests"
 version = "0.62.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "cow-utils",
  "oxc_formatter_core",
@@ -478,8 +490,8 @@ dependencies = [
 
 [[package]]
 name = "oxc_formatter_yaml"
-version = "0.78.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.82.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "cow-utils",
  "oxc-yaml-parser",
@@ -502,8 +514,8 @@ dependencies = [
 
 [[package]]
 name = "oxc_jsdoc"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "oxc_ast",
  "oxc_span",
@@ -513,8 +525,8 @@ dependencies = [
 
 [[package]]
 name = "oxc_parser"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "bitflags",
  "cow-utils",
@@ -532,16 +544,18 @@ dependencies = [
  "oxc_syntax",
  "rustc-hash",
  "seq-macro",
+ "simdutf8",
 ]
 
 [[package]]
 name = "oxc_regular_expression"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "bitflags",
  "oxc_allocator",
  "oxc_ast_macros",
+ "oxc_data_structures",
  "oxc_diagnostics",
  "oxc_span",
  "oxc_str",
@@ -552,32 +566,31 @@ dependencies = [
 
 [[package]]
 name = "oxc_span"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
- "compact_str",
  "oxc_allocator",
  "oxc_ast_macros",
  "oxc_estree",
- "oxc_str",
 ]
 
 [[package]]
 name = "oxc_str"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "compact_str",
  "hashbrown",
  "memchr",
  "oxc_allocator",
  "oxc_estree",
+ "oxc_span",
 ]
 
 [[package]]
 name = "oxc_syntax"
-version = "0.158.0"
-source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.78.0#7d8e1f4953a694e9705117f674933925142ed457"
+version = "0.162.0"
+source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.82.0#574b02ecbd6084c438b4b07d73afa7cae43c514c"
 dependencies = [
  "bitflags",
  "cow-utils",
@@ -731,6 +744,12 @@ dependencies = [
  "serde_core",
  "zmij",
 ]
+
+[[package]]
+name = "simdutf8"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 
 [[package]]
 name = "siphasher"

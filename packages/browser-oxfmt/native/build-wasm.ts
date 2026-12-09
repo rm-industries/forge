@@ -192,7 +192,7 @@ async function main() {
         buildPlatform: process.platform,
         buildArch: process.arch,
         sourceSha,
-        rustVersion: '1.97.0',
+        rustVersion: '1.98.0',
         bindingsVersion,
         buildInputs,
         cargoLockSha256: hash(await readFile(join(native, 'Cargo.lock'))),
