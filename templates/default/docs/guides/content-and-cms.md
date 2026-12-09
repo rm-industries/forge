@@ -70,16 +70,55 @@ Edit `src/integrations/sveltia/config.ts` and replace:
 repo: 'your-github-user/your-repository',
 ```
 
-with the same `owner/repository` configured in `src/config/site.ts`. The
-generated backend targets `main` and offers Sveltia's GitHub token flow. Tokens
-are entered by each editor in the CMS and must never be committed to the
-repository, configuration, documentation, or environment files.
+with the same `owner/repository` configured in `src/config/site.ts`. Set
+`backend.branch` to the production branch if it differs from `main`. Editors
+enter their personal access tokens in the CMS. Keep tokens out of the
+repository, including configuration, documentation, and environment files.
 
-Before enabling editors, decide who may push to `main`, which branch protections
-apply, and whether the project needs a supported OAuth service instead of
-personal tokens. Treat `/admin/` as an editing application: it is excluded from
-search indexing and public Lighthouse budgets, but it is still publicly
-reachable on a deployed static site.
+### Choose a publishing mode
+
+Pass `--cms-publish-mode editorial` to the generator to use pull requests.
+Omitting the flag or passing `--cms-publish-mode direct` uses direct
+publishing. To change modes after generation, edit `cmsPublishing.publishMode`
+in `src/config/site.ts` and redeploy.
+
+- **Direct** (`direct`) commits published edits to the configured branch.
+  Give the editor's fine-grained GitHub personal access token access to the site
+  repository with **Contents: Read and write**. GitHub rejects a direct save
+  when branch rules require a pull request or otherwise prohibit that editor's
+  push.
+- **Editorial** (`editorial`) saves an entry to a workflow branch and opens a
+  draft pull request. Give the token **Contents: Read and write** and **Pull
+  requests: Read and write** on the site repository. The token holder must have
+  permission to perform their part of the workflow, including merging if they
+  publish from the CMS. [Sveltia's GitHub token instructions][sveltia-github]
+  cover organization approval and repository access.
+
+For editorial publishing, require pull requests and your CI status checks on
+the production branch. Ensure the required jobs run on pull requests that
+change content. Editors can move an entry to Ready and publish it after its
+required checks and any separate approvals pass. With GitHub auto-merge
+enabled, Sveltia can queue the publish when the required checks are still
+running and are the only outstanding condition.
+See [GitHub's branch protection guide][branch-protection] and
+[Sveltia's editorial workflow guide][sveltia-editorial].
+
+In the verified Sveltia configuration, a new draft for the article
+`example-article` opens from `cms/articles/example-article`. The PR title
+uses Forge's rendered commit message, such as
+`content(articles): update example-article` for an edit to a published
+article. Further draft saves update the existing branch and PR.
+See [Sveltia's workflow branch naming][workflow-branch] and
+[PR title generation][workflow-save].
+
+The `/admin/` editing application is publicly reachable on a deployed static
+site. It is excluded from search indexing and public Lighthouse budgets.
+
+[sveltia-github]: https://sveltiacms.app/docs/backends/github#access-token-quick-start
+[sveltia-editorial]: https://sveltiacms.app/docs/workflows/editorial
+[branch-protection]: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
+[workflow-branch]: https://github.com/sveltia/sveltia-cms/blob/v5.0.2/src/lib/services/workflow/branch.js#L169-L176
+[workflow-save]: https://github.com/sveltia/sveltia-cms/blob/v5.0.2/src/lib/services/workflow/save.js#L498-L532
 
 ## Change article fields
 

@@ -25,6 +25,21 @@ test('resolves a CI-safe invocation against a temporary destination', async () =
   });
 });
 
+test.each(['direct', 'editorial'])('accepts %s CMS publishing', async (mode) => {
+  const result = await runCli(['--yes', '--cms-publish-mode', mode], '2.2.0', { interactive: false });
+  expect(result).toMatchObject({ exitCode: 0, options: { cmsPublishMode: mode } });
+});
+
+test('rejects an unknown CMS publish mode with the supported choices', async () => {
+  const result = await runCli(['--yes', '--cms-publish-mode', 'draft'], '2.2.0', { interactive: false });
+  expect(result).toMatchObject({
+    exitCode: 1,
+    output: expect.stringContaining('--cms-publish-mode <mode>'),
+  });
+  expect(result.output).toContain('direct');
+  expect(result.output).toContain('editorial');
+});
+
 const invalidDeploymentInputMessagePattern = /deployment|Deployment/;
 test('accepts a structured deployment and rejects malformed or unsupported inputs before prompting', async () => {
   const deployment = { name: 'staging', sourceBranch: 'dev', target: 'gitlab-pages' };

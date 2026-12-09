@@ -14,6 +14,7 @@ export type GeneratorOptions = {
   author: string;
   url: string;
   repository: string;
+  cmsPublishMode?: 'direct' | 'editorial';
   security?: SecurityConfig;
   install: boolean;
   git: boolean;

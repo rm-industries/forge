@@ -68,6 +68,10 @@ export const site = defineSiteConfig({
   socialLinks: [],
 });
 
+export const cmsPublishing: { publishMode: 'direct' | 'editorial' } = {
+  publishMode: 'direct',
+};
+
 export const cmsBranding = Object.freeze({
   appTitle: `${site.name} Content Manager`,
 });

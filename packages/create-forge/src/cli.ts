@@ -40,6 +40,9 @@ const parseArguments = (args: readonly string[], version: string) => {
     .option('--author <name>', 'site author')
     .option('--url <url>', 'absolute canonical HTTP(S) URL')
     .option('--repository <owner/repository>', 'GitHub repository or an empty value')
+    .addOption(
+      new Option('--cms-publish-mode <mode>', 'CMS publishing mode (default: direct)').choices(['direct', 'editorial']),
+    )
     .option('--security-txt', 'configure security.txt for a root HTTPS deployment')
     .option(
       '--security-contact <uri>',
@@ -97,6 +100,7 @@ const parseArguments = (args: readonly string[], version: string) => {
     author: raw.author,
     url: raw.url,
     repository: raw.repository,
+    cmsPublishMode: raw.cmsPublishMode,
     securityTxt: raw.securityTxt,
     securityContacts: raw.securityContact,
     securityExpires: raw.securityExpires,

@@ -40,12 +40,14 @@ const tokenizedSiteConfig = (await readFile(siteConfigPath, 'utf8'))
     `description: '${templateTokens.description}',`,
   )
   .replace("author: 'Site Author',", `author: '${templateTokens.author}',`)
+  .replace("publishMode: 'direct',", "publishMode: '" + templateTokens.cmsPublishMode + "',")
   .replace("repository: '',", `repository: '${templateTokens.repository}',`);
 for (const token of [
   templateTokens.siteName,
   templateTokens.description,
   templateTokens.author,
   templateTokens.repository,
+  templateTokens.cmsPublishMode,
 ]) {
   if (!tokenizedSiteConfig.includes(token)) throw new Error(`Could not inject template token ${token}.`);
 }

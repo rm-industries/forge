@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -34,6 +34,35 @@ const exists = async (path: string) => {
 
 const runGenerator = async (executable: string, cwd: string, args: string[], environment = process.env) => {
   return execute(executable, args, { cwd, env: environment, maxBuffer: 10 * 1024 * 1024 });
+};
+
+const assertCmsPublishMode = async (directory: string, mode: 'simple' | 'editorial_workflow') => {
+  const testPath = 'src/integrations/sveltia/generated-publish-mode.test.ts';
+  const path = join(directory, testPath);
+  await writeFile(
+    path,
+    `
+import { expect, test } from 'vitest';
+import { sveltiaConfig } from './config.ts';
+
+test('generates the requested CMS publish mode with token authentication and content commits', () => {
+  expect(sveltiaConfig.publish_mode).toBe('${mode}');
+  expect(sveltiaConfig.backend.auth_methods).toEqual(['token']);
+  expect(sveltiaConfig.backend.commit_messages).toEqual({
+    create: 'content({{collection}}): create {{slug}}',
+    update: 'content({{collection}}): update {{slug}}',
+    delete: 'content({{collection}}): delete {{slug}}',
+    uploadMedia: 'content(assets): upload {{path}}',
+    deleteMedia: 'content(assets): delete {{path}}',
+  });
+});
+`,
+  );
+  try {
+    await execute('npm', ['run', 'test:unit', '--', testPath], { cwd: directory });
+  } finally {
+    await rm(path);
+  }
 };
 
 const assertGeneratedProject = async (directory: string, packageName: string, repositoryDirectory = directory) => {
@@ -267,6 +296,7 @@ try {
   await execute('npm', ['ci'], { cwd: defaultDirectory, maxBuffer: 20 * 1024 * 1024 });
   if ((await readFile(join(defaultDirectory, 'package-lock.json'), 'utf8')) !== originalLock)
     throw new Error('npm ci changed the consumer lock');
+  await assertCmsPublishMode(defaultDirectory, 'simple');
   await execute('npm', ['run', 'quality:core'], { cwd: defaultDirectory, maxBuffer: 20 * 1024 * 1024 });
   await execute('npm', ['run', 'build'], { cwd: defaultDirectory, maxBuffer: 20 * 1024 * 1024 });
   await execute('npm', ['run', 'validate:build'], { cwd: defaultDirectory, maxBuffer: 20 * 1024 * 1024 });
@@ -296,6 +326,8 @@ try {
     'https://explicit.example.com',
     '--repository',
     'rm-industries/explicit-site',
+    '--cms-publish-mode',
+    'editorial',
     '--security-contact',
     'mailto:security@example.com',
     '--security-contact',
@@ -306,6 +338,8 @@ try {
     '--no-git',
   ]);
   await assertGeneratedProject(explicitDirectory, 'explicit-package');
+  await symlink(join(defaultDirectory, 'node_modules'), join(explicitDirectory, 'node_modules'), 'junction');
+  await assertCmsPublishMode(explicitDirectory, 'editorial_workflow');
   const explicitConfig = await readFile(join(explicitDirectory, 'src', 'config', 'site.ts'), 'utf8');
   for (const value of [
     'Explicit Site',
