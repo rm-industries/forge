@@ -229,12 +229,10 @@ Generated Dependabot configuration leaves routine formatter version updates to
 maintainers. Update `oxfmt` and `@rm-industries/browser-oxfmt` together and replay
 the generated CMS check to confirm that their engine versions match.
 
-The starter's existing content-model range accepts 1.2.0. After the grouped
-file model is published, rerun the check with `--registry` to verify that a
-normal generated install resolves the released version and matches its npm
-integrity. Update the starter's minimum version and its packed-package
-expectation when adopting the release. The registry run uses the version in
-`packages/content-model/package.json` as its expectation.
+The starter requires content-model 1.2.0 or later. Run the check with
+`--registry` to verify a generated install resolves the released version and
+matches its npm integrity. The registry check expects the version in
+`packages/content-model/package.json`.
 
 ### Release prerequisites
 
