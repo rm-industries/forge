@@ -80,7 +80,7 @@ try {
   if (generatedMetadata.engines.node !== '^22.23.4 || ^24.15.0 || ^26.0.0')
     throw new Error('Installed generator must deliver the supported Node.js versions.');
   if (
-    generatedMetadata.dependencies['@rm-industries/content-model'] !== '^1.1.15' ||
+    generatedMetadata.dependencies['@rm-industries/content-model'] !== '^1.2.0' ||
     generatedMetadata.dependencies['@sveltia/cms'] !== '^5.0.2'
   )
     throw new Error('Installed generator must deliver the approved model/CMS ranges.');
