@@ -1,9 +1,20 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
 import type { ImageMetadata } from 'astro';
 import { defineCollection, type SchemaContext } from 'astro/content/config';
-import { glob } from 'astro/loaders';
+import { glob, type Loader } from 'astro/loaders';
+import { parseFrontmatter } from 'astro/markdown';
 import { z } from 'astro/zod';
 
-import type { ContentCollectionModel, ContentField, ContentModelRegistry } from '../types';
+import type {
+  ContentCollectionModel,
+  ContentField,
+  ContentFileCollectionModel,
+  ContentModel,
+  ContentModelRegistry,
+} from '../types';
 import { validateContentModel, validateContentModels } from '../validation';
 
 export class AstroContentAdapterError extends TypeError {}
@@ -36,7 +47,7 @@ export type AstroFieldsOutput<Fields extends Record<string, ContentField>> = {
   [Name in keyof Fields]: AstroFieldOutput<Fields[Name]>;
 };
 
-export type AstroModelData<Model extends ContentCollectionModel> = AstroFieldsOutput<Model['fields']>;
+export type AstroModelData<Model extends ContentModel> = AstroFieldsOutput<Model['fields']>;
 
 const parseDate = (value: unknown) => {
   if (typeof value === 'string') return new Date(value);
@@ -135,7 +146,7 @@ const createAstroField = (
   }
 };
 
-export const createAstroSchema = <const Model extends ContentCollectionModel>(
+export const createAstroSchema = <const Model extends ContentModel>(
   model: Model,
   context: SchemaContext,
 ): z.ZodType<AstroModelData<Model>> => {
@@ -144,22 +155,81 @@ export const createAstroSchema = <const Model extends ContentCollectionModel>(
   return createAstroFieldsSchema(model.fields, context.image) as z.ZodType<AstroModelData<Model>>;
 };
 
-export const createAstroCollection = <const Model extends ContentCollectionModel>(model: Model) => {
-  validateContentModel(model);
+const createFileLoader = (model: ContentFileCollectionModel): Loader => ({
+  name: 'forge-file-collection',
+  async load({ config, collection, store, parseData, renderMarkdown, watcher, logger }) {
+    const { name: id, path } = model.file;
+    const filePath = resolve(fileURLToPath(config.root), path);
+    const markdown = path.endsWith('.md');
+
+    const load = async () => {
+      try {
+        // Read and validate on every sync so a previous build cannot hide a broken file.
+        const source = await readFile(filePath, 'utf8');
+        const parsed = markdown ? parseFrontmatter(source) : undefined;
+        if (parsed && /^\s*(---|\+\+\+)[\t ]*\r?\n/u.test(source) && !parsed.rawFrontmatter)
+          throw new Error('Unclosed Markdown frontmatter.');
+        const raw: unknown = parsed ? parsed.frontmatter : JSON.parse(source);
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+          throw new Error('Expected a record of content fields.');
+        const body = parsed?.content;
+        if (model.body?.required && !body?.trim()) throw new Error('Markdown body is required.');
+
+        const data = await parseData({ id, data: raw as Record<string, unknown>, filePath });
+        const entry = { id, data, filePath: path };
+        if (body === undefined) {
+          store.clear();
+          store.set(entry);
+          return;
+        }
+
+        const rendered = await renderMarkdown(body, { fileURL: pathToFileURL(filePath) });
+        const assetImports = rendered.metadata?.imagePaths;
+        store.clear();
+        store.set({ ...entry, body, rendered, ...(assetImports && { assetImports }) });
+      } catch (cause) {
+        const detail = cause instanceof Error ? cause.message : String(cause);
+        throw new AstroContentAdapterError(
+          `Failed to load collection "${collection}", entry "${id}" (${path}): ${detail}`,
+          {
+            cause,
+          },
+        );
+      }
+    };
+
+    await load();
+    watcher?.add(filePath);
+    let reload = Promise.resolve();
+    watcher?.on('all', (event, changedPath) => {
+      if (changedPath !== filePath || !['add', 'change', 'unlink'].includes(event)) return;
+      reload = reload.then(load).catch((error: Error) => {
+        store.delete(id);
+        logger.error(error.message);
+      });
+    });
+  },
+});
+
+const createFolderLoader = (model: ContentCollectionModel) => {
   const extensions = model.extensions ?? ['md', 'mdx'];
   const pattern = extensions.length === 1 ? `**/*.${extensions[0]}` : `**/*.{${extensions.join(',')}}`;
+  return glob({ base: `./${model.folder}`, pattern });
+};
 
+export const createAstroCollection = <const Model extends ContentModel>(model: Model) => {
+  validateContentModel(model);
   return defineCollection({
-    loader: glob({ base: `./${model.folder}`, pattern }),
+    loader: model.storage === 'file' ? createFileLoader(model) : createFolderLoader(model),
     schema: (context) => createAstroSchema(model, context),
   });
 };
 
-type AstroCollections<Models extends ContentModelRegistry> = {
+type AstroCollections<Models extends ContentModelRegistry<ContentModel>> = {
   [Model in Models[number] as Model['name']]: ReturnType<typeof createAstroCollection<Model>>;
 };
 
-export const createAstroCollections = <const Models extends ContentModelRegistry>(
+export const createAstroCollections = <const Models extends ContentModelRegistry<ContentModel>>(
   models: Models,
 ): AstroCollections<Models> => {
   validateContentModels(models);

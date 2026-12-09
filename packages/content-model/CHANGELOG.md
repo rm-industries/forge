@@ -2,6 +2,12 @@
 
 All notable changes to `@rm-industries/content-model` are documented here.
 
+## 1.2.0
+
+- Add named Markdown and JSON file collections with typed, build-validated Astro
+  entries and edit-only Sveltia configuration.
+- Existing folder definitions and adapter usage require no migration.
+
 ## 1.1.15
 
 - Validate @sveltia/cms 5.0.2 and update its supported peer range from

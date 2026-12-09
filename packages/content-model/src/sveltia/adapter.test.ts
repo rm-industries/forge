@@ -293,3 +293,29 @@ describe('Sveltia content adapter', () => {
     );
   });
 });
+
+test('exposes one existing file for editing with creation and deletion disabled', () => {
+  const model = defineModel({
+    name: 'settings',
+    label: 'Settings',
+    storage: 'file',
+    file: { name: 'business', path: 'src/content/business.json', label: 'Business details' },
+    fields: { phone: { kind: 'string', label: 'Phone', required: true } },
+  });
+
+  expect(createSveltiaCollection(model)).toMatchObject({
+    name: 'settings',
+    label: 'Settings',
+    create: false,
+    delete: false,
+    files: [
+      {
+        name: 'business',
+        label: 'Business details',
+        file: 'src/content/business.json',
+        format: 'json',
+        fields: [{ name: 'phone', label: 'Phone', required: true }],
+      },
+    ],
+  });
+});

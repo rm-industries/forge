@@ -1,6 +1,6 @@
-import type { EntryCollection, Field } from '@sveltia/cms';
+import type { EntryCollection, Field, FileCollection } from '@sveltia/cms';
 
-import type { ContentCollectionModel, ContentField, ContentModelRegistry } from '../types';
+import type { ContentField, ContentFileCollectionModel, ContentModel, ContentModelRegistry } from '../types';
 import { validateContentModel, validateContentModels } from '../validation';
 
 export interface SveltiaFieldCustomizationContext {
@@ -127,10 +127,20 @@ const createSveltiaField = (
   return customize ? customize(structuredClone(generated), { collection, path, source: field }) : generated;
 };
 
-export const createSveltiaCollection = (
-  model: ContentCollectionModel,
+type EditableFileCollection = FileCollection & { create: false; delete: false };
+
+type SveltiaCollection<Model extends ContentModel> = Model extends ContentFileCollectionModel
+  ? EditableFileCollection
+  : EntryCollection;
+
+export function createSveltiaCollection<Model extends ContentModel>(
+  model: Model,
+  options?: SveltiaCollectionOptions,
+): SveltiaCollection<Model>;
+export function createSveltiaCollection(
+  model: ContentModel,
   options: SveltiaCollectionOptions = {},
-): EntryCollection => {
+): EntryCollection | EditableFileCollection {
   validateContentModel(model);
 
   const fields = Object.entries(model.fields).map(([name, field]) =>
@@ -144,6 +154,26 @@ export const createSveltiaCollection = (
       required: model.body.required ?? false,
       after_input: model.body.help,
     });
+
+  if (model.storage === 'file') {
+    const { file } = model;
+    return {
+      name: model.name,
+      label: model.label,
+      create: false,
+      delete: false,
+      files: [
+        {
+          name: file.name,
+          label: file.label,
+          file: file.path,
+          format: file.path.endsWith('.json') ? 'json' : 'frontmatter',
+          summary: options.summary,
+          fields,
+        },
+      ],
+    };
+  }
 
   const collection: EntryCollection = {
     name: model.name,
@@ -166,12 +196,12 @@ export const createSveltiaCollection = (
   }
 
   return collection;
-};
+}
 
-export const createSveltiaCollections = (
-  models: ContentModelRegistry,
-  options?: (model: ContentCollectionModel) => SveltiaCollectionOptions | undefined,
-): EntryCollection[] => {
+export const createSveltiaCollections = <Model extends ContentModel>(
+  models: ContentModelRegistry<Model>,
+  options?: (model: Model) => SveltiaCollectionOptions | undefined,
+): SveltiaCollection<Model>[] => {
   validateContentModels(models);
   return models.map((model) => createSveltiaCollection(model, options?.(model)));
 };

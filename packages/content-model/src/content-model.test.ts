@@ -380,3 +380,18 @@ test('field types reject defaults and presentation owned by another kind', () =>
   expect(referenceField.kind).toBe('reference');
   expect(conditionalField.kind).toBe('string');
 });
+
+test.each([
+  ['src/content/business.yaml', 'must end in .md or .json'],
+  ['../business.json', 'must be a project-relative path'],
+])('rejects an invalid file collection path %s', (path, message) => {
+  expect(() =>
+    defineModel({
+      name: 'settings',
+      label: 'Settings',
+      storage: 'file',
+      file: { name: 'business', path },
+      fields: { title: { kind: 'string', label: 'Title' } },
+    }),
+  ).toThrow(`settings.file.path: ${message}`);
+});

@@ -8,5 +8,6 @@ export default defineConfig({
   },
   format: 'esm',
   platform: 'neutral',
+  deps: { neverBundle: /^node:/u },
   sourcemap: true,
 });
