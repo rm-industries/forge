@@ -38,3 +38,19 @@ test('template dependencies resolve freshly without scheduled npm update PRs', (
     ),
   ).toBe(false);
 });
+
+test('generated Dependabot config requires coordinated formatter version updates', () => {
+  const dependabot = parse(
+    readFileSync(new URL('../templates/default/.github/dependabot.yml', import.meta.url), 'utf8'),
+  );
+  const npm = dependabot.updates.find(
+    (update: { 'package-ecosystem': string }) => update['package-ecosystem'] === 'npm',
+  );
+
+  for (const name of ['oxfmt', '@rm-industries/browser-oxfmt']) {
+    expect(npm.ignore ?? []).toContainEqual({
+      'dependency-name': name,
+      'update-types': ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch'],
+    });
+  }
+});

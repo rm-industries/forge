@@ -22,6 +22,18 @@ updates:
 
   - package-ecosystem: npm
     directory: /
+    # Update these packages together by hand. The browser engine must match the CLI exactly.
+    ignore:
+      - dependency-name: oxfmt
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: '@rm-industries/browser-oxfmt'
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
     schedule:
       interval: weekly
       day: monday

@@ -1,9 +1,25 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
 import type { ImageMetadata } from 'astro';
 import { defineCollection, type SchemaContext } from 'astro/content/config';
-import { glob } from 'astro/loaders';
+import { glob, type Loader } from 'astro/loaders';
+import { parseFrontmatter } from 'astro/markdown';
 import { z } from 'astro/zod';
+import type { CollectionEntry, CollectionKey } from 'astro:content';
+import { isMap, parseDocument } from 'yaml';
 
-import type { ContentCollectionModel, ContentField, ContentModelRegistry } from '../types';
+import { modelFiles } from '../model-files';
+import type {
+  ContentCollectionModel,
+  ContentField,
+  ContentFields,
+  ContentModel,
+  ContentModelRegistry,
+  ContentNamedFileCollectionModel,
+  NamedContentFile,
+} from '../types';
 import { validateContentModel, validateContentModels } from '../validation';
 
 export class AstroContentAdapterError extends TypeError {}
@@ -36,7 +52,45 @@ export type AstroFieldsOutput<Fields extends Record<string, ContentField>> = {
   [Name in keyof Fields]: AstroFieldOutput<Fields[Name]>;
 };
 
-export type AstroModelData<Model extends ContentCollectionModel> = AstroFieldsOutput<Model['fields']>;
+declare const fileId: unique symbol;
+
+type AstroFileData<File extends NamedContentFile> = File extends NamedContentFile
+  ? AstroFieldsOutput<File['fields']> & { readonly [fileId]?: File['name'] }
+  : never;
+
+export type AstroModelData<Model extends ContentModel> = Model extends ContentNamedFileCollectionModel
+  ? AstroFileData<Model['files'][number]>
+  : Model extends { fields: infer Fields extends ContentFields }
+    ? AstroFieldsOutput<Fields>
+    : never;
+
+type NamedFileId<Collection extends CollectionKey, Data = CollectionEntry<Collection>['data']> = Data extends {
+  readonly [fileId]?: infer Id extends string;
+}
+  ? Id
+  : never;
+
+type NamedFileEntry<Collection extends CollectionKey, Id extends string> = Id extends string
+  ? Omit<CollectionEntry<Collection>, 'id' | 'data'> & {
+      id: Id;
+      data: Omit<Extract<CollectionEntry<Collection>['data'], { readonly [fileId]?: Id }>, typeof fileId>;
+    }
+  : never;
+
+// Astro has one schema per collection. Connect each named schema branch to its entry ID.
+declare module 'astro:content' {
+  // @ts-ignore Astro's unsynced fallback declares getEntry as a const.
+  export function getEntry<const Collection extends CollectionKey, const Id extends NamedFileId<NoInfer<Collection>>>(
+    collection: Collection,
+    id: Id,
+  ): Promise<NamedFileEntry<Collection, Id> | undefined>;
+
+  // @ts-ignore Astro's unsynced fallback declares getEntry as a const.
+  export function getEntry<
+    const Collection extends CollectionKey,
+    const Id extends NamedFileId<NoInfer<Collection>>,
+  >(entry: { collection: Collection; id: Id }): Promise<NamedFileEntry<Collection, Id> | undefined>;
+}
 
 const parseDate = (value: unknown) => {
   if (typeof value === 'string') return new Date(value);
@@ -135,31 +189,110 @@ const createAstroField = (
   }
 };
 
-export const createAstroSchema = <const Model extends ContentCollectionModel>(
+export const createAstroSchema = <const Model extends ContentModel>(
   model: Model,
   context: SchemaContext,
 ): z.ZodType<AstroModelData<Model>> => {
   validateContentModel(model);
 
+  if (model.storage === 'file' && model.files) {
+    const toSchema = (file: NamedContentFile) =>
+      z.object({ id: z.literal(file.name), data: createAstroFieldsSchema(file.fields, context.image) });
+    const [first, ...rest] = model.files;
+    return z
+      .discriminatedUnion('id', [toSchema(first), ...rest.map(toSchema)])
+      .transform((entry) => entry.data) as z.ZodType<AstroModelData<Model>>;
+  }
   return createAstroFieldsSchema(model.fields, context.image) as z.ZodType<AstroModelData<Model>>;
 };
 
-export const createAstroCollection = <const Model extends ContentCollectionModel>(model: Model) => {
-  validateContentModel(model);
+const createFileLoader = (model: Extract<ContentModel, { storage: 'file' }>): Loader => ({
+  name: 'forge-file-collection',
+  async load({ config, collection, store, parseData, renderMarkdown, watcher, logger }) {
+    const root = fileURLToPath(config.root);
+    const files = modelFiles(model).map((file) => ({
+      ...file,
+      filePath: resolve(root, file.path),
+    }));
+
+    const loadEntry = async ({ name: id, path, body: bodyModel, filePath }: (typeof files)[number]) => {
+      try {
+        // Read and validate on every sync so a previous build cannot hide a broken file.
+        const source = await readFile(filePath, 'utf8');
+        const parsed = path.endsWith('.md') ? parseFrontmatter(source) : undefined;
+        if (parsed) {
+          const fence = /^\s*(---|\+\+\+)[\t ]*\r?\n/u.exec(source)?.[1];
+          if (fence && !parsed.rawFrontmatter) throw new Error('Unclosed Markdown frontmatter.');
+          if (fence === '---') {
+            // Astro normalizes scalar YAML to an empty object. Check the root before accepting it.
+            const { contents } = parseDocument(parsed.rawFrontmatter);
+            if (contents !== null && !isMap(contents)) throw new Error('Expected a record of content fields.');
+          }
+        }
+        const raw: unknown = parsed ? parsed.frontmatter : JSON.parse(source);
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+          throw new Error('Expected a record of content fields.');
+        const body = parsed?.content;
+        if (bodyModel?.required && !body?.trim()) throw new Error('Markdown body is required.');
+
+        const fields = raw as Record<string, unknown>;
+        const data = await parseData({ id, data: model.files ? { id, data: fields } : fields, filePath });
+        const entry = { id, data, filePath: path };
+        if (body === undefined) return entry;
+
+        const rendered = await renderMarkdown(body, { fileURL: pathToFileURL(filePath) });
+        const assetImports = rendered.metadata?.imagePaths;
+        return { ...entry, body, rendered, ...(assetImports && { assetImports }) };
+      } catch (cause) {
+        const detail = cause instanceof Error ? cause.message : String(cause);
+        throw new AstroContentAdapterError(
+          `Failed to load collection "${collection}", entry "${id}" (${path}): ${detail}`,
+          { cause },
+        );
+      }
+    };
+
+    const entries = await Promise.all(files.map(loadEntry));
+    store.clear();
+    for (const entry of entries) store.set(entry);
+
+    watcher?.add(files.map((file) => file.filePath));
+    let reload = Promise.resolve();
+    watcher?.on('all', (event, changedPath) => {
+      if (!['add', 'change', 'unlink'].includes(event)) return;
+      const file = files.find(({ filePath }) => filePath === changedPath);
+      if (!file) return;
+      reload = reload
+        .then(async () => {
+          store.set(await loadEntry(file));
+        })
+        .catch((error: Error) => {
+          store.delete(file.name);
+          logger.error(error.message);
+        });
+    });
+  },
+});
+
+const createFolderLoader = (model: ContentCollectionModel) => {
   const extensions = model.extensions ?? ['md', 'mdx'];
   const pattern = extensions.length === 1 ? `**/*.${extensions[0]}` : `**/*.{${extensions.join(',')}}`;
+  return glob({ base: `./${model.folder}`, pattern });
+};
 
+export const createAstroCollection = <const Model extends ContentModel>(model: Model) => {
+  validateContentModel(model);
   return defineCollection({
-    loader: glob({ base: `./${model.folder}`, pattern }),
+    loader: model.storage === 'file' ? createFileLoader(model) : createFolderLoader(model),
     schema: (context) => createAstroSchema(model, context),
   });
 };
 
-type AstroCollections<Models extends ContentModelRegistry> = {
+type AstroCollections<Models extends ContentModelRegistry<ContentModel>> = {
   [Model in Models[number] as Model['name']]: ReturnType<typeof createAstroCollection<Model>>;
 };
 
-export const createAstroCollections = <const Models extends ContentModelRegistry>(
+export const createAstroCollections = <const Models extends ContentModelRegistry<ContentModel>>(
   models: Models,
 ): AstroCollections<Models> => {
   validateContentModels(models);

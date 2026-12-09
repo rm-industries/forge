@@ -380,3 +380,63 @@ test('field types reject defaults and presentation owned by another kind', () =>
   expect(referenceField.kind).toBe('reference');
   expect(conditionalField.kind).toBe('string');
 });
+
+test.each([
+  ['src/content/business.yaml', 'must end in .md or .json'],
+  ['../business.json', 'must be a project-relative path'],
+])('rejects an invalid file collection path %s', (path, message) => {
+  expect(() =>
+    defineModel({
+      name: 'settings',
+      label: 'Settings',
+      storage: 'file',
+      file: { name: 'business', path },
+      fields: { title: { kind: 'string', label: 'Title' } },
+    }),
+  ).toThrow(`settings.file.path: ${message}`);
+});
+
+test('rejects duplicate entry names within a file collection', () => {
+  const fields = { phone: { kind: 'string', label: 'Phone' } } as const;
+  const first = { name: 'contact', path: 'src/contact.json', fields };
+  expect(() =>
+    defineModel({
+      name: 'pages',
+      label: 'Pages',
+      storage: 'file',
+      files: [first, { ...first, path: 'src/other.json' }],
+    }),
+  ).toThrow('pages.files[1].name: duplicates file name "contact"');
+});
+
+test('rejects duplicate file paths within a file collection', () => {
+  const first = {
+    name: 'contact',
+    path: 'src/contact.json',
+    fields: { phone: { kind: 'string', label: 'Phone' } },
+  } as const;
+  expect(() =>
+    defineModel({
+      name: 'pages',
+      label: 'Pages',
+      storage: 'file',
+      files: [first, { ...first, name: 'details' }],
+    }),
+  ).toThrow('pages.files[1].path: duplicates file path "src/contact.json"');
+});
+
+test('rejects duplicate file paths across the registry', () => {
+  const file = { name: 'contact', path: 'src/contact.json' };
+  const fields = { phone: { kind: 'string', label: 'Phone' } } as const;
+  expect(() =>
+    defineModels([
+      { name: 'site', label: 'Site', storage: 'file', file, fields },
+      {
+        name: 'pages',
+        label: 'Pages',
+        storage: 'file',
+        files: [{ ...file, name: 'details', fields }],
+      },
+    ]),
+  ).toThrow('pages: contains duplicate file path "src/contact.json"');
+});

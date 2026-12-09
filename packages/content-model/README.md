@@ -49,6 +49,62 @@ and rejects duplicate entries before converting them to a record.
 Collection names use kebab-case, while field keys and Markdown body names use
 lower camelCase to match content metadata and the proven reference models.
 
+## File collections
+
+Use a file collection for content with a fixed entry name, such as business
+details or the copy for one page. Give the file a project-relative path ending
+in `.json` for a single JSON object or `.md` for Markdown with frontmatter.
+
+```ts
+const settings = defineModel({
+  name: 'settings',
+  label: 'Settings',
+  storage: 'file',
+  file: { name: 'business', path: 'src/content/business.json', label: 'Business details' },
+  fields: {
+    phone: { kind: 'string', label: 'Phone', required: true },
+  },
+});
+```
+
+Pass the model to the same adapters as a folder collection. In Astro,
+`getEntry('settings', 'business')` returns the validated entry with a typed
+`data.phone`. Missing or invalid files fail the build even when the entry was
+loaded successfully before. In Sveltia, the file is editable and the collection
+disables creation and deletion.
+
+Use `files` when several fixed entries belong in one collection. Each entry
+defines its own `fields` and can define a `body` for Markdown.
+
+```ts
+const pages = defineModel({
+  name: 'pages',
+  label: 'Pages',
+  storage: 'file',
+  files: [
+    {
+      name: 'home',
+      path: 'src/content/home.md',
+      fields: { heading: { kind: 'string', label: 'Heading', required: true } },
+    },
+    {
+      name: 'contact',
+      path: 'src/content/contact.json',
+      fields: { phone: { kind: 'string', label: 'Phone', required: true } },
+    },
+  ],
+});
+```
+
+In Astro, a literal name selects the corresponding data type. Check that
+`getEntry()` returned an entry before reading its data. The `home` entry exposes
+`data.heading` and the `contact` entry exposes `data.phone`. Changing a file's
+path preserves its entry ID. Sveltia shows the files under one collection and
+uses the fields defined for each file. File names must be unique within their
+collection, and file paths must be unique across the registry.
+
+Existing folder definitions work without migration.
+
 ## Semantics
 
 `required: true` means source content must provide a value unless a compatible

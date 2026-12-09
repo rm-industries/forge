@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - packages/create-forge/**
+      - packages/content-model/**
       - templates/default/**
       - scripts/verify-consumer-lock.ts
       - .github/workflows/create-forge.yml
@@ -22,6 +23,7 @@ on:
       - main
     paths:
       - packages/create-forge/**
+      - packages/content-model/**
       - templates/default/**
       - scripts/verify-consumer-lock.ts
       - .github/workflows/create-forge.yml
@@ -124,6 +126,11 @@ jobs:
           path: ${{ runner.temp }}/forge-packages
       - name: Exercise bootstrap behaviors and packed default build
         run: node packages/create-forge/scripts/test-generator-e2e.ts
+        env:
+          FORGE_CLI_TARBALL: ${{ runner.temp }}/forge-packages/create-forge.tgz
+      - name: Verify generated CMS local saves in Chromium
+        if: matrix.primary
+        run: node packages/create-forge/scripts/test-generated-cms.ts
         env:
           FORGE_CLI_TARBALL: ${{ runner.temp }}/forge-packages/create-forge.tgz
   generated-source:

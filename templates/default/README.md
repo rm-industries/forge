@@ -388,6 +388,76 @@ The generated CMS configuration lives in code rather than a duplicated YAML
 file. Change content fields in the shared model, then run `npm run typecheck`
 and `npm test` to verify that Astro and Sveltia still derive the same contract.
 
+### Editable pages with one file each
+
+File collections require `@rm-industries/content-model` 1.2.0 or later. Use
+them for entries with fixed names, such as business details or page copy.
+Sveltia shows each file as an editable entry in the collection.
+
+Create `src/config/content-models/pages.ts`:
+
+```ts
+import { defineModel } from '@rm-industries/content-model';
+
+export const pagesModel = defineModel({
+  name: 'pages',
+  label: 'Pages',
+  storage: 'file',
+  files: [
+    {
+      name: 'business',
+      path: 'src/content/business.md',
+      label: 'Business details',
+      fields: {
+        summary: { kind: 'string', label: 'Summary', required: true },
+        heading: { kind: 'string', label: 'Heading', required: true },
+      },
+      body: { name: 'body', label: 'Body' },
+    },
+  ],
+});
+```
+
+In `src/config/content-models/registry.ts`, import
+`{ pagesModel }` from `./pages.ts` and add it to the existing
+`defineModels([articleContentModel, pagesModel])` call. Create
+`src/content/business.md` so Astro can load it at build time:
+
+```markdown
+---
+summary: A short description of the business
+heading: About our business
+---
+
+# About our business
+
+Write the full description here.
+```
+
+Use `await getEntry('pages', 'business')` from `astro:content` to read the
+entry in an Astro page. The file's `name` is the entry ID. Each additional
+descriptor in `files` can define its own metadata and Markdown body.
+
+If you opt into the [frontmatter ordering rule](https://github.com/rm-industries/forge/blob/main/fixtures/frontmatter-adoption/README.md),
+import `pagesModel` into `.markdownlint-cli2.mjs` and add this override alongside
+your existing article override:
+
+```js
+{
+  filter: ['src/content/business.md'],
+  config: { 'forge/frontmatter-order': frontmatterOrderFromModel(pagesModel.files[0]) },
+  combine: 'merge',
+}
+```
+
+Add one override for each Markdown file, using that file's exact
+project-relative path and passing its descriptor to
+`frontmatterOrderFromModel`. The rule follows the order of that file's
+`fields` keys, so `summary` comes before `heading` here. The Markdown body is
+separate, and unknown keys follow the modeled keys. JSON files need no
+Markdownlint override. Sveltia saves JSON with its native serializer. The
+browser Oxfmt integration formats Markdown saves.
+
 ## CI ownership
 
 Forge generates validated YAML during bootstrap. Edit your GitHub or GitLab CI

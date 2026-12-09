@@ -1,0 +1,11 @@
+---
+import { getEntry } from 'astro:content';
+
+const business = await getEntry('pages', 'business');
+const hours = await getEntry('pages', 'hours');
+if (!business || !hours) throw new Error('Business or hours entry missing');
+---
+
+<h1>{business.data.heading}</h1>
+<p>{business.data.summary}</p>
+<p>{hours.data.summary}</p>

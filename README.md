@@ -215,6 +215,27 @@ Repository checkpoint `v*` tags record milestones and never publish packages.
 Close a checkpoint only with scope, quality, security, documentation and release
 evidence complete, including current required audits and affected support lanes.
 
+### Generated CMS save verification
+
+Run `node packages/create-forge/scripts/test-generated-cms.ts` after
+`npm ci`. The check packs the generator and content-model candidate, generates
+a disposable site, rehearses a coordinated browser formatter and Oxfmt upgrade,
+and installs Chromium. Sveltia saves a Markdown singleton, a JSON singleton,
+and a Markdown folder article through its local repository backend. The check
+compares the Markdown files with CLI formatting, checks their frontmatter order,
+and rebuilds the page with the saved singleton data.
+
+Generated Dependabot configuration leaves routine formatter version updates to
+maintainers. Update `oxfmt` and `@rm-industries/browser-oxfmt` together and replay
+the generated CMS check to confirm that their engine versions match.
+
+The starter's existing content-model range accepts 1.2.0. After the grouped
+file model is published, rerun the check with `--registry` to verify that a
+normal generated install resolves the released version and matches its npm
+integrity. Update the starter's minimum version and its packed-package
+expectation when adopting the release. The registry run uses the version in
+`packages/content-model/package.json` as its expectation.
+
 ### Release prerequisites
 
 Quality and publication automation do **not** run dependency vulnerability

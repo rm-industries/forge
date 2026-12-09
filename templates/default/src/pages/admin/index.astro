@@ -37,7 +37,7 @@ import { site } from '../../config/site';
             return await formatter.format(source, 'article.md', policy);
           } catch (cause) {
             throw new Error(
-              `Article formatting failed: ${cause instanceof Error ? cause.message : String(cause)}. Your edits are still in the editor. Retry Save; copy your edits before reloading.`,
+              `Content formatting failed: ${cause instanceof Error ? cause.message : String(cause)}. Your edits are still in the editor. Retry Save; copy your edits before reloading.`,
               { cause },
             );
           }

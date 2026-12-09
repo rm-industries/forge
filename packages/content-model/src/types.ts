@@ -90,17 +90,21 @@ export interface ContentBody extends FieldPresentation {
   required?: boolean;
 }
 
-export interface ContentCollectionModel {
+interface CollectionModelBase {
   name: string;
   label: string;
+  fields: ContentFields;
+  body?: ContentBody;
+}
+
+export interface ContentCollectionModel extends CollectionModelBase {
+  storage?: 'folder';
   labelSingular: string;
   folder: string;
   extensions?: readonly ('json' | 'md' | 'mdx')[];
   format?: 'json';
   slug: string;
   entryLabelField?: string;
-  fields: ContentFields;
-  body?: ContentBody;
   sort?: {
     fields: readonly string[];
     default?: {
@@ -110,7 +114,36 @@ export interface ContentCollectionModel {
   };
 }
 
-export type ContentModelRegistry = readonly ContentCollectionModel[];
+export interface ContentFileCollectionModel extends CollectionModelBase {
+  storage: 'file';
+  file: ContentFile;
+  files?: never;
+}
+
+interface ContentFile {
+  name: string;
+  path: string;
+  label?: string;
+}
+
+export interface NamedContentFile extends ContentFile {
+  fields: ContentFields;
+  body?: ContentBody;
+}
+
+export interface ContentNamedFileCollectionModel {
+  name: string;
+  label: string;
+  storage: 'file';
+  files: readonly [NamedContentFile, ...NamedContentFile[]];
+  file?: never;
+  fields?: never;
+  body?: never;
+}
+
+export type ContentModel = ContentCollectionModel | ContentFileCollectionModel | ContentNamedFileCollectionModel;
+
+export type ContentModelRegistry<Model extends ContentModel = ContentCollectionModel> = readonly Model[];
 
 export type FieldEntry = readonly [name: string, field: ContentField];
 

@@ -1,11 +1,14 @@
+import { modelFiles } from './model-files';
 import type {
-  ContentCollectionModel,
+  ContentBody,
   ContentField,
   ContentFields,
+  ContentModel,
   ContentModelRegistry,
   DateContentField,
   FieldEntry,
   ListContentField,
+  NamedContentFile,
   NumberContentField,
   ReferenceContentField,
   StringContentField,
@@ -264,15 +267,69 @@ const validateFields = (fields: ContentFields, path: string): void => {
   }
 };
 
-export const validateContentModel = (model: ContentCollectionModel): void => {
+const validateEntryFields = ({ fields, body }: { fields: ContentFields; body?: ContentBody }, path: string) => {
+  validateFields(fields, `${path}.fields`);
+  if (!body) return;
+  requireFieldName(body.name, `${path}.body.name`);
+  requireText(body.label, `${path}.body.label`);
+  if (body.help !== undefined) requireText(body.help, `${path}.body.help`);
+  if (body.required !== undefined && typeof body.required !== 'boolean')
+    fail(`${path}.body.required`, 'must be a boolean.');
+  if (body.name in fields) fail(`${path}.body.name`, `duplicates field name "${body.name}".`);
+};
+
+const validateFile = (
+  file: Pick<NamedContentFile, 'name' | 'path' | 'label'>,
+  body: ContentBody | undefined,
+  path: string,
+  bodyPath: string,
+) => {
+  if (!file || typeof file !== 'object' || Array.isArray(file)) fail(path, 'must be a named file definition.');
+
+  requireIdentifier(file.name, `${path}.name`);
+  if (file.label !== undefined) requireText(file.label, `${path}.label`);
+  const filePath = requireText(file.path, `${path}.path`);
+  if (/[:\\]/u.test(filePath) || filePath.split('/').some((segment) => !segment || segment === '.' || segment === '..'))
+    fail(`${path}.path`, 'must be a project-relative path without dot segments.');
+  if (!/\.(md|json)$/u.test(filePath)) fail(`${path}.path`, 'must end in .md or .json.');
+  if (filePath.endsWith('.json') && body) fail(bodyPath, 'is supported only for Markdown files.');
+};
+
+export const validateContentModel = (model: ContentModel): void => {
   if (!model || typeof model !== 'object') fail('model', 'must be a collection definition.');
 
   requireIdentifier(model.name, 'model.name');
   requireText(model.label, 'model.label');
+  const { name } = model;
+
+  if (model.storage === 'file') {
+    if (model.files !== undefined) {
+      if (model.file !== undefined || model.fields !== undefined || model.body !== undefined)
+        fail(`${name}.files`, 'cannot be combined with collection-level file, fields, or body.');
+      if (!Array.isArray(model.files) || model.files.length === 0)
+        fail(`${name}.files`, 'must contain at least one named file.');
+      const names = new Set<string>();
+      const paths = new Set<string>();
+      for (const [index, file] of model.files.entries()) {
+        const path = `${name}.files[${index}]`;
+        validateFile(file, file?.body, path, `${path}.body`);
+        if (names.has(file.name)) fail(`${path}.name`, `duplicates file name "${file.name}".`);
+        names.add(file.name);
+        if (paths.has(file.path)) fail(`${path}.path`, `duplicates file path "${file.path}".`);
+        paths.add(file.path);
+        validateEntryFields(file, path);
+      }
+    } else {
+      validateEntryFields(model, name);
+      validateFile(model.file, model.body, `${name}.file`, `${name}.body`);
+    }
+    return;
+  }
+  validateEntryFields(model, name);
+  if (model.storage !== undefined && model.storage !== 'folder') fail('model.storage', 'must be "folder" or "file".');
   requireText(model.labelSingular, 'model.labelSingular');
   requireText(model.folder, 'model.folder');
   requireText(model.slug, 'model.slug');
-  validateFields(model.fields, `${model.name}.fields`);
 
   if (model.entryLabelField !== undefined) {
     requireFieldName(model.entryLabelField, `${model.name}.entryLabelField`);
@@ -294,15 +351,6 @@ export const validateContentModel = (model: ContentCollectionModel): void => {
   }
   if (model.format !== undefined && model.format !== 'json') fail(`${model.name}.format`, 'only json is supported.');
 
-  if (model.body) {
-    requireFieldName(model.body.name, `${model.name}.body.name`);
-    requireText(model.body.label, `${model.name}.body.label`);
-    if (model.body.help !== undefined) requireText(model.body.help, `${model.name}.body.help`);
-    if (model.body.required !== undefined && typeof model.body.required !== 'boolean')
-      fail(`${model.name}.body.required`, 'must be a boolean.');
-    if (model.body.name in model.fields) fail(`${model.name}.body.name`, `duplicates field name "${model.body.name}".`);
-  }
-
   const fieldNames = new Set(Object.keys(model.fields));
   for (const field of model.sort?.fields ?? []) {
     if (field !== 'slug' && !fieldNames.has(field))
@@ -314,13 +362,19 @@ export const validateContentModel = (model: ContentCollectionModel): void => {
     fail(`${model.name}.sort.default.direction`, 'must be "ascending" or "descending".');
 };
 
-export const validateContentModels = (models: ContentModelRegistry): void => {
+export const validateContentModels = (models: ContentModelRegistry<ContentModel>): void => {
   const names = new Set<string>();
+  const filePaths = new Set<string>();
 
   for (const model of models) {
     validateContentModel(model);
     if (names.has(model.name)) fail('models', `contains duplicate collection name "${model.name}".`);
     names.add(model.name);
+    if (model.storage === 'file')
+      for (const file of modelFiles(model)) {
+        if (filePaths.has(file.path)) fail(model.name, `contains duplicate file path "${file.path}".`);
+        filePaths.add(file.path);
+      }
   }
 
   const validateReferences = (field: ContentField, path: string): void => {
@@ -334,7 +388,12 @@ export const validateContentModels = (models: ContentModelRegistry): void => {
         ['searchFields', field.searchFields ?? []],
       ] as const)
         values.forEach((name, index) => {
-          if (name !== 'slug' && !(name in target.fields)) {
+          if (
+            name !== 'slug' &&
+            !(target.storage === 'file' && target.files
+              ? target.files.every((file) => name in file.fields)
+              : name in target.fields)
+          ) {
             const suffix = property === 'valueField' ? property : `${property}[${index}]`;
             fail(`${path}.${suffix}`, `references unknown field "${name}" in collection "${target.name}".`);
           }
@@ -345,8 +404,19 @@ export const validateContentModels = (models: ContentModelRegistry): void => {
       Object.entries(field.fields).forEach(([name, nested]) => validateReferences(nested, `${path}.fields.${name}`));
   };
 
-  for (const model of models)
-    Object.entries(model.fields).forEach(([name, field]) => validateReferences(field, `${model.name}.fields.${name}`));
+  for (const model of models) {
+    if (model.storage === 'file' && model.files) {
+      model.files.forEach((file, index) => {
+        Object.entries(file.fields).forEach(([name, field]) =>
+          validateReferences(field, `${model.name}.files[${index}].fields.${name}`),
+        );
+      });
+    } else {
+      Object.entries(model.fields).forEach(([name, field]) =>
+        validateReferences(field, `${model.name}.fields.${name}`),
+      );
+    }
+  }
 };
 
 export const fieldsFromEntries = <const Entries extends readonly FieldEntry[]>(
