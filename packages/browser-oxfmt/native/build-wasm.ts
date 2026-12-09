@@ -73,7 +73,7 @@ async function main() {
       /* Generate missing, stale or damaged outputs. */
     }
   }
-  assert.match(run('rustc', ['--version']), /^rustc 1\.97\.0 /);
+  assert.match(run('rustc', ['--version']), /^rustc 1\.98\.0 /);
   const env = {
     ...process.env,
     RUSTFLAGS: `--remap-path-prefix=${packageRoot}=/forge --remap-path-prefix=${process.env.CARGO_HOME ?? join(homedir(), '.cargo')}=/cargo`,
