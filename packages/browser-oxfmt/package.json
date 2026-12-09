@@ -1,6 +1,6 @@
 {
   "name": "@rm-industries/browser-oxfmt",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Native Oxfmt Markdown formatting in a browser worker",
   "keywords": [
     "browser",
@@ -51,7 +51,7 @@
     "editorconfig": "4.0.3"
   },
   "peerDependencies": {
-    "oxfmt": "0.78.0"
+    "oxfmt": "0.82.0"
   },
   "peerDependenciesMeta": {
     "oxfmt": {

@@ -89,7 +89,7 @@ pub fn format_markdown(source: &[u8], options: &[u8]) -> Result<String, String> 
                             ..Default::default()
                         },
                     )
-                    .map_err(|e| e.to_string()),
+                    .ok(),
                     "css" => oxc_formatter_css::format_to_ir(
                         session,
                         request.text,
@@ -104,10 +104,10 @@ pub fn format_markdown(source: &[u8], options: &[u8]) -> Result<String, String> 
                         },
                         None,
                     )
-                    .map_err(|e| e.to_string()),
+                    .ok(),
                     "md" | "markdown" => {
                         oxc_formatter_markdown::format_to_ir(session, request.text, options, false)
-                            .map_err(|e| e.to_string())
+                            .ok()
                     }
                     "ts" | "typescript" | "js" | "javascript" => {
                         let extension = if matches!(request.language, "ts" | "typescript") {
@@ -140,14 +140,14 @@ pub fn format_markdown(source: &[u8], options: &[u8]) -> Result<String, String> 
                             },
                             oxc_formatter::JsEmbeddedIn::default(),
                         )
-                        .map_err(|e| e.to_string())
+                        .ok()
                     }
                     _ => return Ok(DispatchResponse::PreserveOriginal),
                 };
                 // Match upstream preservation when an embedded snippet cannot be formatted.
                 Ok(match result {
-                    Ok(ir) => DispatchResponse::Formatted(ir),
-                    Err(_) => DispatchResponse::PreserveOriginal,
+                    Some(ir) => DispatchResponse::Formatted(ir),
+                    None => DispatchResponse::PreserveOriginal,
                 })
             })),
             ..Default::default()

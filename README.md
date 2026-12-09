@@ -365,9 +365,9 @@ pinned native toolchain:
 <!-- cspell:ignore rustup clippy bindgen RUSTUP -->
 
 ```sh
-rustup toolchain install 1.97.0 --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
-cargo +1.97.0 install wasm-bindgen-cli --version "$(node packages/browser-oxfmt/native/build-wasm.ts --bindings-version)" --locked
-RUSTUP_TOOLCHAIN=1.97.0 npm run build --workspace @rm-industries/browser-oxfmt
+rustup toolchain install 1.98.0 --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
+cargo +1.98.0 install wasm-bindgen-cli --version "$(node packages/browser-oxfmt/native/build-wasm.ts --bindings-version)" --locked
+RUSTUP_TOOLCHAIN=1.98.0 npm run build --workspace @rm-industries/browser-oxfmt
 npx playwright install --with-deps chromium firefox webkit
 ```
 

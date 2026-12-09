@@ -19,7 +19,7 @@ export interface ResolvedOptions {
 export const engine = Object.freeze({
   upstreamVersion: identity.upstreamVersion,
   sourceSha: identity.sourceSha,
-  rustVersion: '1.97.0',
+  rustVersion: '1.98.0',
   bindingsVersion: identity.bindingsVersion,
   artifactSha256: identity.assets['engine_bg.wasm'],
   capabilities: Object.freeze({
