@@ -11,7 +11,7 @@ const prepareConsumer = async (directory: string) => {
   await copyFile(new URL('../templates/default/package.json', import.meta.url), join(directory, 'package.json'));
   const packages = {
     'node_modules/@rm-industries/content-model': {
-      version: '1.1.15',
+      version: '1.2.0',
       peerDependencies: { astro: '^7.4.0', '@sveltia/cms': '^5.0.2' },
     },
     'node_modules/@sveltia/cms': { version: '5.0.2' },
@@ -43,7 +43,7 @@ test('accepts locked registry dependencies and rejects a substituted content-mod
     await prepareConsumer(directory);
     await verifyConsumerLock(directory);
     const lock = JSON.parse(await readFile(join(directory, 'package-lock.json'), 'utf8'));
-    lock.packages['node_modules/@rm-industries/content-model'].version = '0.0.0';
+    lock.packages['node_modules/@rm-industries/content-model'].version = '1.1.15';
     await writeFile(join(directory, 'package-lock.json'), JSON.stringify(lock));
     await expect(verifyConsumerLock(directory)).rejects.toThrow('Consumer model must satisfy its declaration');
   } finally {
