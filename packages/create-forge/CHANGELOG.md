@@ -8,8 +8,8 @@ All notable changes to `@rm-industries/create-forge` are documented here.
   JSON singleton files in Astro and Sveltia.
 - Select direct or editorial Sveltia publishing with `--cms-publish-mode`.
   Direct publishing remains the default.
-- Keep routine formatter version updates paired to preserve the browser engine's
-  exact Oxfmt compatibility.
+- Generate sites with browser-oxfmt `^0.1.5` and Oxfmt `>=0.82.0 <1.0.0`.
+  Update the formatter packages together to preserve exact engine compatibility.
 - Existing projects require no migration. Adopt the updated dependencies and
   configuration in each project when you need the new options.
 
