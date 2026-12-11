@@ -5,6 +5,7 @@ export type CloudflareDeployment = Extract<DeploymentEnvironment, { target: 'clo
 export const installCloudflareTool = 'npm ci --ignore-scripts';
 export const verifyCloudflareArtifact = 'test -f dist/index.html';
 export function cloudflareDeployCommand(deployment: CloudflareDeployment) {
+  const config = JSON.stringify({ name: deployment.project, pages_build_output_dir: 'public' });
   return [
     'test -n "$CLOUDFLARE_ACCOUNT_ID"',
     'test -n "$CLOUDFLARE_API_TOKEN"',
@@ -13,7 +14,7 @@ export function cloudflareDeployCommand(deployment: CloudflareDeployment) {
     `trap 'rm -rf "$deploymentDirectory"' EXIT`,
     'mkdir "$deploymentDirectory/public"',
     'cp -R dist/. "$deploymentDirectory/public/"',
-    `printf '%s\\n' '{"pages_build_output_dir":"public"}' > "$deploymentDirectory/wrangler.json"`,
+    `printf '%s\\n' ${shellQuote(config)} > "$deploymentDirectory/wrangler.json"`,
     'cd "$deploymentDirectory"',
     `node "$deploymentTool" pages deploy public --project-name ${shellQuote(deployment.project)} --branch ${shellQuote(deployment.sourceBranch)}`,
   ].join('\n');

@@ -51,9 +51,17 @@ test('deploys only the artifact even when the source contains Functions and Wran
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record.cwd).not.toBe(fixture);
     expect(record.functions).toBe(false);
-    expect(record.config).toEqual({ pages_build_output_dir: 'public' });
+    expect(record.config).toEqual({ name: 'example-site', pages_build_output_dir: 'public' });
+    expect(record.args).toEqual([
+      'pages',
+      'deploy',
+      'public',
+      '--project-name',
+      record.config.name,
+      '--branch',
+      'main',
+    ]);
     expect(record.artifact).toBe('validated artifact');
-    expect(record.args).not.toContain('--config');
     expect(await readFile(join(fixture, 'functions/unchecked.js'), 'utf8')).toBe('unchecked source');
   } finally {
     await rm(fixture, { recursive: true, force: true });
