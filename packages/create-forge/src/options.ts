@@ -8,6 +8,7 @@ export type GeneratorOptions = {
   nodeVersion?: string;
   deployments?: DeploymentEnvironment[];
   primaryCi?: 'github' | 'gitlab';
+  starter?: 'default' | 'minimal';
   packageName: string;
   siteName: string;
   description: string;

@@ -1,0 +1,17 @@
+# Working on this Forge site
+
+Edit the [homepage](src/pages/index.astro) for the page layout and copy.
+Update [site configuration](src/config/site.ts) for identity, navigation, and
+social metadata. Astro owns the canonical URL and base path in
+[astro.config.ts](astro.config.ts).
+
+Use Astro and TypeScript for routes and components. Compose public pages with
+[BaseLayout.astro](src/layouts/BaseLayout.astro). Use Tailwind CSS utilities and
+daisyUI components with semantic colors. Check changes in light (Latte) and
+dark (Mocha) modes and keep the skip link, keyboard focus, and one main landmark.
+
+Run `npm run quality:core` for source and build checks. Run `npm run test:a11y`
+after layout or interaction changes and review production output with
+`npm run preview`. Let `npm run build` generate `dist/` from source.
+
+See the [README](README.md) for setup and the selected deployment workflow.

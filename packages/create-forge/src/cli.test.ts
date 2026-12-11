@@ -40,6 +40,8 @@ describe('CLI argument parsing', () => {
                                          environment per branch) (default: [])
         --node-version <major>           Node.js major for generated CI: 22,24,26
                                          (default: 26)
+        --starter <preset>               site starter (default: default) (choices:
+                                         "default", "minimal")
         --name <name>                    npm package name (defaults to the directory
                                          basename)
         --site-name <name>               site name

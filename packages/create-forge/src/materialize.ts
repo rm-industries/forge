@@ -187,12 +187,14 @@ const customizeTemplate = async (
   siteConfig = replaceToken(siteConfig, templateTokens.description, options.description, 'description');
   siteConfig = replaceToken(siteConfig, templateTokens.author, options.author, 'author');
   siteConfig = replaceToken(siteConfig, templateTokens.repository, options.repository, 'repository');
-  siteConfig = replaceToken(
-    siteConfig,
-    templateTokens.cmsPublishMode,
-    options.cmsPublishMode ?? 'direct',
-    'CMS publish mode',
-  );
+  if (options.starter !== 'minimal') {
+    siteConfig = replaceToken(
+      siteConfig,
+      templateTokens.cmsPublishMode,
+      options.cmsPublishMode ?? 'direct',
+      'CMS publish mode',
+    );
+  }
   if (siteConfig.includes(templateTokenPrefix)) throw new Error('Packaged template contains unresolved tokens.');
   await writeFile(siteConfigPath, siteConfig);
 
