@@ -2,6 +2,10 @@ import { cp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { format } from 'oxfmt';
+
+import templateFormatting from '../../../templates/default/oxfmt.config.ts';
+
 const omittedPaths = [
   'docs/guides/content-and-cms.md',
   'scripts/sveltia-formatter.ts',
@@ -125,7 +129,15 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
   await edit('tests/pages.ts', [[" && path !== 'admin/index.html'"]]);
   await edit('scripts/run-lighthouse.ts', [[" && !path.startsWith('admin/')"]]);
   await edit('scripts/run-lighthouse.test.ts', [["      'admin/index.html',\n"], ["url.includes('/admin/') || "]]);
-  await edit('vitest.config.ts', [["        'src/content.config.ts',\n"]]);
+  const coverageConfig = 'vitest.config.ts';
+  await edit(coverageConfig, [["        'src/content.config.ts',\n"]]);
+  const coveragePath = join(directory, coverageConfig);
+  const formattedCoverage = await format(coveragePath, await readFile(coveragePath, 'utf8'), {
+    ...templateFormatting,
+    printWidth: 120,
+  });
+  if (formattedCoverage.errors.length) throw new Error('Cannot format minimal starter coverage configuration.');
+  await writeFile(coveragePath, formattedCoverage.code);
   await edit('cspell.config.ts', [["    'Sveltia',\n"]]);
   await edit('docs/github-pages.md', [
     [
