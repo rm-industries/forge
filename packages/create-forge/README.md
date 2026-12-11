@@ -66,6 +66,7 @@ available without creating a project.
 | Input                    | Flag                           | Default with `--yes`                                         |
 | ------------------------ | ------------------------------ | ------------------------------------------------------------ |
 | Destination              | positional directory           | Current directory (`.`)                                      |
+| Starter                  | `--starter`                    | `default` (also accepts `minimal`)                           |
 | Package name             | `--name`                       | Destination basename                                         |
 | Site name                | `--site-name`                  | Humanized package name                                       |
 | Description              | `--description`                | `A content-driven website built with Forge`                  |
@@ -97,6 +98,20 @@ files as owned source; regeneration is not an upgrade strategy.
 
 The CLI supports Node `^22.23.4 || ^24.0.0 || ^26.0.0` and
 npm `^10.9.0 || ^11.0.0`. Generated projects require Node 24.15.0 or newer on Node 24 for Stylelint.
+
+## Minimal starter
+
+Use `--starter minimal` to generate a one-page site with the same themes,
+metadata, sitemap, quality checks, and deployment options. The default starter
+includes articles, About, RSS, and Sveltia CMS. The `--cms-publish-mode` flag
+applies to the default starter.
+
+```sh
+npm create @rm-industries/forge business-site -- --yes --starter minimal --site-name 'Example Business' --url https://example.com/business/
+```
+
+Edit `src/pages/index.astro` for the homepage and `src/config/site.ts` for site
+identity. Follow the generated README for the selected deployment target.
 
 ## Security contact file
 

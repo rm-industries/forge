@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 
 import { parse } from 'yaml';
 
+import { validateInternalLinks } from '../../../scripts/validate-documentation.ts';
 import { deriveCiPrefix, workflowPath } from '../src/ci/paths.ts';
 import { deriveScheduleMinutes } from '../src/schedule.ts';
 import { templateTokenPrefix } from '../src/template-tokens.ts';
@@ -300,6 +301,10 @@ try {
   await execute('npm', ['run', 'quality:core'], { cwd: defaultDirectory, maxBuffer: 20 * 1024 * 1024 });
   await execute('npm', ['run', 'build'], { cwd: defaultDirectory, maxBuffer: 20 * 1024 * 1024 });
   await execute('npm', ['run', 'validate:build'], { cwd: defaultDirectory, maxBuffer: 20 * 1024 * 1024 });
+
+  for (const output of ['admin/index.html', 'articles/index.html', 'about/index.html', 'rss.xml']) {
+    await access(join(defaultDirectory, 'dist', output));
+  }
 
   const securityPath = '.well-known/security.txt';
   if (await exists(join(defaultDirectory, 'dist', securityPath))) throw new Error('security.txt must be opt-in.');
@@ -633,6 +638,10 @@ try {
   const cloudflareDirectory = join(projectsDirectory, 'cloudflare-site');
   await runGenerator(executable, projectsDirectory, [
     'cloudflare-site',
+    '--starter',
+    'minimal',
+    '--site-name',
+    'Example Business',
     '--yes',
     '--no-install',
     '--no-git',
@@ -655,6 +664,7 @@ try {
       url: 'https://staging.example.com/preview/',
     }),
   ]);
+
   const generatorMetadata = JSON.parse(await readFile(join(packageDirectory, 'package.json'), 'utf8')) as {
     devDependencies: Record<string, string>;
   };
@@ -662,8 +672,41 @@ try {
   for (const expected of ['staging-site', 'sourceBranch: dev', 'CLOUDFLARE_API_TOKEN', 'PUBLIC_SITE_URL'])
     if (!cloudflareGuide.includes(expected)) throw new Error(`Cloudflare deployment guide is missing ${expected}.`);
   const cloudflareMetadata = JSON.parse(await readFile(join(cloudflareDirectory, 'package.json'), 'utf8')) as {
+    dependencies: Record<string, string>;
     devDependencies: Record<string, string>;
   };
+  for (const dependency of [
+    '@astrojs/rss',
+    '@fontsource/fira-code',
+    '@rm-industries/browser-oxfmt',
+    '@rm-industries/content-model',
+    '@sveltia/cms',
+    '@tailwindcss/typography',
+  ]) {
+    if (dependency in cloudflareMetadata.dependencies || dependency in cloudflareMetadata.devDependencies)
+      throw new Error(`Unexpected minimal starter dependency: ${dependency}.`);
+  }
+  for (const path of [
+    'src/content.config.ts',
+    'src/config/content-models',
+    'src/integrations/sveltia',
+    'tests/cms-formatting.spec.ts',
+    'docs/guides/content-and-cms.md',
+  ]) {
+    if (await exists(join(cloudflareDirectory, path))) throw new Error(`Unexpected minimal starter file: ${path}.`);
+  }
+  const guideProblems = await validateInternalLinks(cloudflareDirectory);
+  if (guideProblems.length) throw new Error(JSON.stringify(guideProblems));
+
+  const cloudflareWorkflow = await readFile(join(cloudflareDirectory, workflowPath('project', undefined)), 'utf8');
+  const gitlabCloudflare = await readFile(join(cloudflareDirectory, '.gitlab-ci.yml'), 'utf8');
+  for (const pipeline of [cloudflareWorkflow, gitlabCloudflare]) {
+    for (const project of ['example-site', 'staging-site']) {
+      if (!pipeline.includes(JSON.stringify({ name: project, pages_build_output_dir: 'public' })))
+        throw new Error(`The minimal starter pipeline must configure Wrangler for ${project}.`);
+    }
+  }
+
   const cloudflareLock = JSON.parse(await readFile(join(cloudflareDirectory, 'package-lock.json'), 'utf8')) as {
     packages: Record<string, { version?: string; integrity?: string; devDependencies?: Record<string, string> }>;
   };
@@ -680,9 +723,14 @@ try {
     throw new Error('Cloudflare bootstrap must resolve Wrangler in the site lockfile without installing dependencies.');
   }
   await runGenerator('npm', cloudflareDirectory, ['ci', '--ignore-scripts', '--no-audit', '--no-fund']);
-  await runGenerator('npm', cloudflareDirectory, ['run', 'audit:unused']);
-  await runGenerator('npm', cloudflareDirectory, ['run', 'format']);
-  await runGenerator('npm', cloudflareDirectory, ['run', 'lint:markdown']);
+  await runGenerator('npm', cloudflareDirectory, ['run', 'quality:core']);
+  for (const output of ['admin', 'articles', 'about', 'rss.xml']) {
+    if (await exists(join(cloudflareDirectory, 'dist', output)))
+      throw new Error(`Minimal starter unexpectedly built ${output}.`);
+  }
+  for (const output of ['404.html', 'sitemap-index.xml']) {
+    await access(join(cloudflareDirectory, 'dist', output));
+  }
   const stagingUrl = 'https://staging.example.com/preview/';
   await execute('npm', ['run', 'build'], {
     cwd: cloudflareDirectory,
@@ -691,7 +739,32 @@ try {
   });
   await runGenerator('npm', cloudflareDirectory, ['run', 'typecheck']);
   const canonicalLinkPattern = /<link rel="canonical" href="([^"]+)"/u;
-  const builtHome = await readFile(join(cloudflareDirectory, 'dist', 'index.html'), 'utf8');
+  const { stdout: builtHome } = await execute(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `
+import { preview } from 'astro';
+const server = await preview({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
+try {
+  const path = new URL(process.env.PUBLIC_SITE_URL).pathname;
+  const response = await fetch(\`http://127.0.0.1:\${server.port}\${path}\`, { redirect: 'error' });
+  if (!response.ok) throw new Error(\`Preview returned \${response.status} for \${path}.\`);
+  process.stdout.write(await response.text());
+} finally {
+  await server.stop();
+}
+`,
+    ],
+    {
+      cwd: cloudflareDirectory,
+      env: { ...process.env, PUBLIC_SITE_URL: stagingUrl },
+      timeout: 30_000,
+    },
+  );
+  if (!/<h1[^>]*>Example Business<\/h1>/u.test(builtHome))
+    throw new Error('The minimal homepage must use the supplied site name.');
   if (canonicalLinkPattern.exec(builtHome)?.[1] !== stagingUrl)
     throw new Error('The staging artifact must use its selected canonical URL and base path.');
   const { stdout: selectedNodeUrl } = await execute(

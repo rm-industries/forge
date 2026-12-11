@@ -3,6 +3,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { templateTokens } from '../src/template-tokens.ts';
+import { copyMinimalTemplate } from './copy-minimal-template.ts';
 
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repositoryRoot = resolve(packageDirectory, '..', '..');
@@ -67,6 +68,8 @@ const dependabot = (await readFile(dependabotPath, 'utf8')).replace(
   `  - package-ecosystem: npm\n    directory: ${templateTokens.dependabotDirectory}`,
 );
 await writeFile(dependabotPath, dependabot);
+
+await copyMinimalTemplate(destinationDirectory, join(packageDirectory, 'dist', 'minimal'));
 
 const cloudflareDirectory = join(packageDirectory, 'dist', 'cloudflare');
 await mkdir(cloudflareDirectory, { recursive: true });

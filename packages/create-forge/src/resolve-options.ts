@@ -138,6 +138,8 @@ export const resolveOptions = async (
   { interactive, prompts }: ResolutionContext,
 ): Promise<GeneratorOptions> => {
   const useDefaults = provided.yes;
+  if (provided.starter === 'minimal' && provided.cmsPublishMode !== undefined)
+    throw new InputError('--cms-publish-mode requires the default starter.');
   const nodeVersion = generationOptionsSchema.shape.nodeVersion.safeParse(provided.nodeVersion);
   if (!nodeVersion.success) throw new InputError('--node-version must be a supported Node.js major: 22,24,26');
   const providers = generationOptionsSchema.shape.providers.safeParse(provided.ciProviders ?? ['github']);
@@ -243,6 +245,7 @@ export const resolveOptions = async (
     destination,
     repositoryRoot,
     ...(provided.deployments === undefined ? {} : { deployments }),
+    ...(provided.starter === undefined ? {} : { starter: provided.starter }),
     packageName,
     siteName,
     description,

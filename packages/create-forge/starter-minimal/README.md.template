@@ -1,0 +1,48 @@
+# Forge site
+
+The minimal starter is a single-page Astro site. Edit [the homepage](src/pages/index.astro)
+and update [the site configuration](src/config/site.ts) for the name, description,
+author, navigation, and sharing image.
+
+Use the Node.js and npm versions listed in [package.json](package.json).
+If you created the project with `--no-install`, run `npm install` to install
+dependencies and create the lockfile. Use `npm ci` for subsequent installs.
+
+```sh
+npm run dev
+```
+
+- [Getting started](docs/guides/getting-started.md) walks through editing and previewing the site.
+- [Themes and accessibility](docs/guides/themes-and-accessibility.md) covers
+  themes, fonts, layout semantics, and manual review.
+- [Quality checks and troubleshooting](docs/guides/quality-and-troubleshooting.md)
+  explains the validation layers, dependency updates, and common failures.
+- [Accessibility checklist](docs/accessibility-checklist.md) and the
+  [Lighthouse budget](docs/performance-budget.md) record what to check before publishing.
+- [GitHub Pages guide](docs/github-pages.md) covers project paths, custom
+  domains, and environment protection for GitHub Pages users.
+
+## Deployment setup
+
+You own the generated CI YAML. Forge does not regenerate it after bootstrap.
+
+<!-- Forge inserts the selected deployment plan here during bootstrap. -->
+
+## Quality checks
+
+Run `npm run quality:core` to check formatting, lint, spelling, unused code,
+types, coverage, and production output. Install the Playwright browsers with
+`npx playwright install`, then run `npm run quality` for the browser,
+accessibility, and Lighthouse checks as well.
+
+Run `npm run build` and `npm run preview` to inspect production output locally.
+For a site mounted at a subpath, open that subpath on the preview server.
+Use `PLAYWRIGHT_PORT` to select a free port if the default port, 4321, is occupied.
+
+## Vulnerability reporting
+
+When enabled at bootstrap, the build uses `src/config/security.ts` to write
+`dist/.well-known/security.txt`. Keep the listed contacts monitored and rebuild
+and deploy before any fixed expiration passes. Rolling expiration advances on
+each build. Preserve `dist/.well-known/` when deploying and verify the public
+file over HTTPS.

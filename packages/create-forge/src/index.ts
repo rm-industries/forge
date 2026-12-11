@@ -33,7 +33,7 @@ if (result.options) {
   process.once('SIGTERM', terminate);
   try {
     const materialized = await materializeProject(result.options, {
-      templateDirectory: new URL('./template/', import.meta.url),
+      templateDirectory: new URL(result.options.starter === 'minimal' ? './minimal/' : './template/', import.meta.url),
       signal: controller.signal,
       ...(interactive
         ? {
