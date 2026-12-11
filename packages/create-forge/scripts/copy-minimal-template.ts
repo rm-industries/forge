@@ -193,6 +193,6 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
     ],
     [/4\. keep Sveltia[^\n]*\n5\.(.*\n)6\./u, '4.$1' + '5.'],
     [/Do not widen `@rm-industries\/content-model`[\s\S]*?High-severity/u, 'High-severity'],
-    ['in `audit-ci.jsonc` and\n`docs/performance-budget.md`. Review', 'in `audit-ci.jsonc`. Review'],
+    ['in `audit-ci.jsonc` and\n`docs/performance-budget.md`. Review', 'in\n`audit-ci.jsonc`. Review'],
   ]);
 }
