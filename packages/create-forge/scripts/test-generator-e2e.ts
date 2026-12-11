@@ -739,7 +739,30 @@ try {
   });
   await runGenerator('npm', cloudflareDirectory, ['run', 'typecheck']);
   const canonicalLinkPattern = /<link rel="canonical" href="([^"]+)"/u;
-  const builtHome = await readFile(join(cloudflareDirectory, 'dist', 'index.html'), 'utf8');
+  const { stdout: builtHome } = await execute(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `
+import { preview } from 'astro';
+const server = await preview({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
+try {
+  const path = new URL(process.env.PUBLIC_SITE_URL).pathname;
+  const response = await fetch(\`http://127.0.0.1:\${server.port}\${path}\`, { redirect: 'error' });
+  if (!response.ok) throw new Error(\`Preview returned \${response.status} for \${path}.\`);
+  process.stdout.write(await response.text());
+} finally {
+  await server.stop();
+}
+`,
+    ],
+    {
+      cwd: cloudflareDirectory,
+      env: { ...process.env, PUBLIC_SITE_URL: stagingUrl },
+      timeout: 30_000,
+    },
+  );
   if (!/<h1[^>]*>Example Business<\/h1>/u.test(builtHome))
     throw new Error('The minimal homepage must use the supplied site name.');
   if (canonicalLinkPattern.exec(builtHome)?.[1] !== stagingUrl)

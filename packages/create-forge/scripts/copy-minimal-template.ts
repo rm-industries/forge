@@ -73,7 +73,8 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
   ]);
   await edit('src/config/site.ts', [
     [/  navigation: \[\n[\s\S]*?^  \],/mu, "  navigation: [{ label: 'Home', href: '/' }],"],
-    [/\nexport const cmsPublishing:[\s\S]*$/u],
+    [/\n^export const cmsPublishing:[^\n]*\n(?:  [^\n]*\n)*^\};\n/mu],
+    [/\n^export const cmsBranding = Object\.freeze\(\{\n(?:  [^\n]*\n)*^\}\);\n/mu],
   ]);
   await edit('src/config/site.test.ts', [
     ['cmsBranding, '],
@@ -89,8 +90,8 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
   await edit('src/components/seo/SeoHead.astro', [
     [/  type\?: 'article' \| 'website';\n  publishedTime\?: string;\n/u],
     [
-      /const \{\n  title,\n  description = site.description,\n  canonicalPath,\n  type = 'website',\n  publishedTime,\n\} = Astro.props;/u,
-      'const { title, description = site.description, canonicalPath } = Astro.props;',
+      /(const\s*\{[^{}]*?),\s*type\s*=\s*'website'\s*,\s*publishedTime(?=\s*(?:,[^{}]*)?\}\s*=\s*Astro\.props\b)/u,
+      '$1',
     ],
     [/^<link rel="alternate" type="application\/rss\+xml"[^\n]*\n/mu],
     ['content={type}', 'content="website"'],
@@ -124,12 +125,7 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
   await edit('tests/pages.ts', [[" && path !== 'admin/index.html'"]]);
   await edit('scripts/run-lighthouse.ts', [[" && !path.startsWith('admin/')"]]);
   await edit('scripts/run-lighthouse.test.ts', [["      'admin/index.html',\n"], ["url.includes('/admin/') || "]]);
-  await edit('vitest.config.ts', [
-    [
-      /^      include: \[\n[\s\S]*?^      \],/mu,
-      "      include: ['src/config/**/*.ts', 'src/integrations/**/*.ts', 'src/lib/**/*.ts', 'src/themes/site-theme.ts'],",
-    ],
-  ]);
+  await edit('vitest.config.ts', [["        'src/content.config.ts',\n"]]);
   await edit('cspell.config.ts', [["    'Sveltia',\n"]]);
   await edit('docs/github-pages.md', [
     [
@@ -185,5 +181,6 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
     ],
     [/4\. keep Sveltia[^\n]*\n5\.(.*\n)6\./u, '4.$1' + '5.'],
     [/Do not widen `@rm-industries\/content-model`[\s\S]*?High-severity/u, 'High-severity'],
+    ['in `audit-ci.jsonc` and\n`docs/performance-budget.md`. Review', 'in `audit-ci.jsonc`. Review'],
   ]);
 }
