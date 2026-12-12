@@ -50,6 +50,7 @@ const run = async (directory: string, args: string[]) =>
   });
 
 const testCustomization = async () => {
+  const siteName = 'Ace Home Exterior Maintenance';
   const root = await mkdtemp(join(tmpdir(), 'forge-customization-'));
   const defaultDirectory = join(root, 'starter');
   try {
@@ -78,6 +79,11 @@ const testCustomization = async () => {
       }
     };
     await customize(join(defaultDirectory, 'src'));
+    const siteConfigPath = join(defaultDirectory, 'src/config/site.ts');
+    const siteConfig = await readFile(siteConfigPath, 'utf8');
+    const customizedSiteConfig = siteConfig.replace("name: 'Forge',", `name: '${siteName}',`);
+    if (customizedSiteConfig === siteConfig) throw new Error('Could not set the long site name for the overflow test.');
+    await writeFile(siteConfigPath, customizedSiteConfig);
     await rename(join(defaultDirectory, 'src/pages/about.astro'), join(defaultDirectory, 'src/pages/studio.astro'));
     await rename(
       join(defaultDirectory, 'src/content/articles/designing-a-calm-starting-point.md'),
