@@ -21,6 +21,53 @@ test('serves every baseline page with configured canonical and social metadata',
   }
 });
 
+test('links each public page to its site and publisher in a single JSON-LD graph', async ({ page }) => {
+  const root = new URL(resolvePreviewPath('/'), configuredSite).href;
+  const publisher = { '@id': root + '#publisher' };
+  const website = { '@id': root + '#website' };
+  for (const route of publicRoutes.filter((path) => path !== '/does-not-exist/')) {
+    await page.goto(resolvePreviewPath(route));
+    const script = page.locator('head script[type="application/ld+json"]');
+    if (await page.locator('meta[name="robots"][content*="noindex"]').count()) {
+      await expect(script).toHaveCount(0);
+      continue;
+    }
+    await expect(script).toHaveCount(1);
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
+    const nodes = JSON.parse(await script.innerText())['@graph'];
+    expect(nodes).toContainEqual(expect.objectContaining({ ...publisher, url: root }));
+    expect(nodes).toContainEqual(expect.objectContaining({ ...website, '@type': 'WebSite', publisher }));
+    const webpage = { '@id': canonical + '#webpage' };
+    expect(nodes).toContainEqual(
+      expect.objectContaining({
+        ...webpage,
+        url: canonical,
+        isPartOf: website,
+        '@type':
+          route === '/about/'
+            ? 'ProfilePage'
+            : route === '/'
+              ? 'WebPage'
+              : expect.stringMatching(/^(WebPage|ProfilePage)$/u),
+      }),
+    );
+    if (route === '/about/') {
+      expect(nodes).toContainEqual(expect.objectContaining({ ...webpage, mainEntity: publisher }));
+    }
+    if (await page.locator('meta[property="og:type"][content="article"]').count()) {
+      expect(nodes).toContainEqual(
+        expect.objectContaining({
+          '@id': canonical + '#article',
+          '@type': 'BlogPosting',
+          url: canonical,
+          publisher,
+          mainEntityOfPage: webpage,
+        }),
+      );
+    }
+  }
+});
+
 test('serves the content manager without allowing search indexing', async ({ page }) => {
   await page.goto(resolvePreviewPath('/admin/'));
 
