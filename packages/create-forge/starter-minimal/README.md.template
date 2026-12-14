@@ -13,6 +13,8 @@ npm run dev
 ```
 
 - [Getting started](docs/guides/getting-started.md) walks through editing and previewing the site.
+- [Structured data](docs/guides/structured-data.md) explains publisher details,
+  page types and JSON-LD validation.
 - [Themes and accessibility](docs/guides/themes-and-accessibility.md) covers
   themes, fonts, layout semantics, and manual review.
 - [Quality checks and troubleshooting](docs/guides/quality-and-troubleshooting.md)

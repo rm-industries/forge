@@ -32,6 +32,9 @@ Root-hosted and custom-domain sites use only their origin. The
 Keep `repository` in `owner/repository` form. An empty value is valid while a
 repository does not exist, but configure it before using the deployed CMS.
 
+See [structured data](../templates/default/docs/guides/structured-data.md) to
+choose a publisher, add public business details and check the generated JSON-LD.
+
 ## Replace identity assets
 
 - Replace `public/favicon.svg` with the browser icon.

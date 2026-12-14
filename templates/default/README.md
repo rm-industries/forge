@@ -55,6 +55,8 @@ The generated documentation is organized by task:
 - [Content and CMS editing](docs/guides/content-and-cms.md) covers Markdown
   articles, drafts, Sveltia local mode, deployed editing, shared model changes,
   media, and recovery.
+- [Structured data](docs/guides/structured-data.md) explains publisher details,
+  page types and JSON-LD validation.
 - [Themes and accessibility](docs/guides/themes-and-accessibility.md) covers
   themes, fonts, layout semantics, automated checks, and manual review.
 - [Quality checks, dependency updates, and troubleshooting](docs/guides/quality-and-troubleshooting.md)
@@ -420,7 +422,7 @@ export const pagesModel = defineModel({
 
 In `src/config/content-models/registry.ts`, import
 `{ pagesModel }` from `./pages.ts` and add it to the existing
-`defineModels([articleContentModel, pagesModel])` call. Create
+`defineModels([articleContentModel, publisherContentModel, pagesModel])` call. Create
 `src/content/business.md` so Astro can load it at build time:
 
 ```markdown

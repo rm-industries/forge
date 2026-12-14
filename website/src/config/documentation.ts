@@ -3,6 +3,7 @@ export const documentation = [
   { id: 'getting-started', source: 'docs/getting-started.md', section: 'Start here' },
   { id: 'configuration', source: 'docs/configuration.md', section: 'Guides' },
   { id: 'content-and-cms', source: 'docs/content-and-cms.md', section: 'Guides' },
+  { id: 'structured-data', source: 'templates/default/docs/guides/structured-data.md', section: 'Guides' },
   { id: 'themes-and-accessibility', source: 'docs/themes-and-accessibility.md', section: 'Guides' },
   { id: 'deployment', source: 'docs/deployment.md', section: 'Guides' },
   { id: 'ci-providers', source: 'docs/ci-providers.md', section: 'Guides' },
