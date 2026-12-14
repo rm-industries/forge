@@ -1,8 +1,10 @@
 ---
+import { getPublisherDetails } from '../../config/publisher';
 import { site } from '../../config/site';
 import { resolveSiteHref } from '../../lib/paths';
+import { structuredData, serializeGraph, type PageMetadata } from '../../lib/structured-data';
 
-interface Props {
+interface Props extends PageMetadata {
   title?: string;
   description?: string;
   canonicalPath?: string;
@@ -32,8 +34,16 @@ if (canonicalPath !== undefined) {
 }
 const pageTitle = title ? `${title} | ${site.name}` : site.name;
 const socialImageUrl = new URL(typeof site.socialImage === 'string' ? resolveSiteHref(site.socialImage) : site.socialImage.src, publicSite);
+const graph = structuredData(site, {
+  ...Astro.props,
+  root: new URL(resolveSiteHref('/'), publicSite).href,
+  canonical: canonicalUrl.href,
+  image: socialImageUrl.href,
+}, await getPublisherDetails());
 ---
 
+{(Astro.props.noindex || Astro.props.draft) && <meta name="robots" content="noindex, nofollow" />}
+{graph && <script type="application/ld+json" is:inline set:html={serializeGraph(graph)} />}
 <title>{pageTitle}</title>
 <meta name="generator" content="Forge by RM Industries" />
 <meta name="description" content={description} />
