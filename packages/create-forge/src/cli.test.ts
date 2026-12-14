@@ -46,6 +46,9 @@ describe('CLI argument parsing', () => {
                                          basename)
         --site-name <name>               site name
         --description <text>             site description
+        --publisher <kind>               publisher kind (default: organization)
+                                         (choices: "person", "organization",
+                                         "local-business")
         --author <name>                  site author
         --url <url>                      absolute canonical HTTP(S) URL
         --repository <owner/repository>  GitHub repository or an empty value

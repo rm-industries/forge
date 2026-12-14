@@ -37,6 +37,43 @@ const runGenerator = async (executable: string, cwd: string, args: string[], env
   return execute(executable, args, { cwd, env: environment, maxBuffer: 10 * 1024 * 1024 });
 };
 
+const publisherTypes = { person: 'Person', organization: 'Organization', 'local-business': 'LocalBusiness' };
+const jsonLdPattern = /<script type="application\/ld\+json">([^<]+)<\/script>/u;
+
+const assertPublisherBuilds = async (executable: string, installed: string, starter: 'default' | 'minimal') => {
+  for (const [kind, type] of Object.entries(publisherTypes)) {
+    const directory = join(fixtureDirectory, `publisher-${starter}-${kind}`);
+    await runGenerator(executable, fixtureDirectory, [
+      directory,
+      '--yes',
+      '--starter',
+      starter,
+      '--publisher',
+      kind,
+      '--no-install',
+      '--no-git',
+    ]);
+    const config = await readFile(join(directory, 'src/config/site.ts'), 'utf8');
+    if (!config.includes(`kind: '${kind}'`)) throw new Error(`Wrong publisher config for ${directory}`);
+    await symlink(join(installed, 'node_modules'), join(directory, 'node_modules'), 'junction');
+    const content = join(directory, 'src/content/publisher.json');
+    const telephone = '+1 212 555 0100';
+    if (starter === 'default') {
+      await writeFile(content, JSON.stringify({ telephone }));
+    } else if (await exists(content)) {
+      throw new Error('Minimal starter included CMS publisher content.');
+    }
+    await runGenerator('npm', directory, ['run', 'build']);
+    const html = await readFile(join(directory, 'dist/index.html'), 'utf8');
+    const json = jsonLdPattern.exec(html)?.[1];
+    if (!json) throw new Error(`Missing JSON-LD for ${directory}`);
+    const data = JSON.parse(json) as { '@graph': { '@id': string; '@type': string; telephone?: string }[] };
+    const publisher = data['@graph'].find((node) => node['@id'].endsWith('#publisher'));
+    if (publisher?.['@type'] !== type || publisher.telephone !== (starter === 'default' ? telephone : undefined))
+      throw new Error(`Wrong publisher output for ${directory}: ${json}`);
+  }
+};
+
 const assertCmsPublishMode = async (directory: string, mode: 'simple' | 'editorial_workflow') => {
   const testPath = 'src/integrations/sveltia/generated-publish-mode.test.ts';
   const path = join(directory, testPath);
@@ -484,6 +521,7 @@ try {
     if (!body.includes(`Expires: ${expiration}\n`))
       throw new Error(`Rolling security.txt did not advance to ${expiration} at build time ${time}.`);
   }
+  await assertPublisherBuilds(executable, defaultDirectory, 'default');
   await rm(join(defaultDirectory, 'node_modules'), { recursive: true, force: true });
 
   const scopedDirectory = join(projectsDirectory, 'scoped-site');
@@ -801,6 +839,8 @@ try {
     throw new Error('The installed deployment CLI must match the resolved Wrangler version.');
   }
 
+  await assertPublisherBuilds(executable, cloudflareDirectory, 'minimal');
+
   const conflictDirectory = join(projectsDirectory, 'conflict-site');
   await mkdir(conflictDirectory);
   await writeFile(join(conflictDirectory, 'existing.txt'), 'preserve me\n');
@@ -825,7 +865,7 @@ try {
   }
 
   console.log(
-    `Verified ${tarball} across 13 isolated generator behavior fixtures and packed consumer build validation.`,
+    `Verified ${tarball} across 19 isolated generator behavior fixtures and packed consumer build validation.`,
   );
 } finally {
   await rm(fixtureDirectory, { recursive: true, force: true });

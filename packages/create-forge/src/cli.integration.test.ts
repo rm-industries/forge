@@ -201,3 +201,14 @@ test('resolves the same rolling duration from scripted and interactive setup', a
     expect(invalid.output).toContain('security.txt');
   }
 });
+
+test.each(['person', 'organization', 'local-business'])('accepts a %s publisher', async (publisher) => {
+  const result = await runCli(['--yes', '--publisher', publisher], '2.2.0', { interactive: false });
+  expect(result).toMatchObject({ exitCode: 0, options: { publisher } });
+});
+
+test('rejects unsupported publisher kinds', async () => {
+  const result = await runCli(['--yes', '--publisher', 'company'], '2.2.0', { interactive: false });
+  expect(result.exitCode).toBe(1);
+  expect(result.output).toContain('local-business');
+});

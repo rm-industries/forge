@@ -73,6 +73,7 @@ available without creating a project.
 | Author                   | `--author`                     | Empty                                                        |
 | Canonical URL            | `--url`                        | `https://example.com`                                        |
 | Repository               | `--repository`                 | Empty; otherwise `owner/repository`                          |
+| Publisher kind           | `--publisher`                  | `organization` (also accepts `person` and `local-business`)  |
 | CMS publishing           | `--cms-publish-mode`           | `direct` (also accepts `editorial`)                          |
 | Dependency install       | `--install` / `--no-install`   | Enabled                                                      |
 | Git initialization       | `--git` / `--no-git`           | Enabled                                                      |
@@ -98,6 +99,10 @@ files as owned source; regeneration is not an upgrade strategy.
 
 The CLI supports Node `^22.23.4 || ^24.0.0 || ^26.0.0` and
 npm `^10.9.0 || ^11.0.0`. Generated projects require Node 24.15.0 or newer on Node 24 for Stylelint.
+
+Both starters write the publisher kind to `structuredData.kind` in
+`src/config/site.ts`. See the generated `docs/guides/structured-data.md` for
+optional business details, CMS overrides and JSON-LD validation.
 
 ## Minimal starter
 

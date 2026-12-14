@@ -14,6 +14,7 @@ const publicRoutes = [
   ...[
     'configuration',
     'content-and-cms',
+    'structured-data',
     'themes-and-accessibility',
     'deployment',
     'ci-providers',

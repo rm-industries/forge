@@ -60,9 +60,10 @@ try {
   await writeFile(
     registry,
     (await readFile(registry, 'utf8')).replace(
-      '[articleContentModel]',
+      '[articleContentModel, publisherContentModel]',
       `[
     articleContentModel,
+    publisherContentModel,
     { ...articleContentModel, name: 'pages', folder: 'src/content/pages', fields: {
       draft: articleContentModel.fields.draft,
       title: articleContentModel.fields.title,

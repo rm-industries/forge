@@ -1,4 +1,17 @@
 import type { ImageMetadata } from 'astro';
+import type { LocalBusiness } from 'schema-dts';
+
+export interface PublisherDetails {
+  name?: string;
+  telephone?: string;
+  email?: string;
+  locality?: string;
+  region?: string;
+  country?: string;
+  streetAddress?: string;
+  openingHours?: string;
+  areaServed?: readonly string[];
+}
 
 export interface SiteLink {
   label: string;
@@ -6,6 +19,10 @@ export interface SiteLink {
 }
 
 export interface SiteConfig {
+  structuredData?: PublisherDetails & {
+    kind: 'person' | 'organization' | 'local-business';
+    type?: Exclude<LocalBusiness, string>['@type'];
+  };
   name: string;
   description: string;
   author: string;
@@ -42,6 +59,7 @@ const requireLinks = (links: readonly SiteLink[], field: string): readonly SiteL
 
 export const defineSiteConfig = (config: SiteConfig): Readonly<SiteConfig> =>
   Object.freeze({
+    structuredData: config.structuredData,
     name: requireText(config.name, 'name'),
     description: requireText(config.description, 'description'),
     author: validateOptionalText(config.author, 'author'),
@@ -55,6 +73,7 @@ export const defineSiteConfig = (config: SiteConfig): Readonly<SiteConfig> =>
 
 export const site = defineSiteConfig({
   name: 'Forge',
+  structuredData: { kind: 'organization' },
   description: 'A content-driven website created with Forge.',
   author: 'Site Author',
   repository: '',

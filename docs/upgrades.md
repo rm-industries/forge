@@ -34,3 +34,21 @@ exercise affected CMS saves before authorizing deployment. Preserve a tested
 rollback commit; reverting tooling must not discard content or editor drafts.
 See [quality and troubleshooting](quality-and-troubleshooting.md) and
 [compatibility](support-policy.md) when an update fails.
+
+## Adopt structured data in an existing site
+
+1. Compare the matching starter with your site. Add `schema-dts` (`^2.1.0`) and
+   `parse5` (`^8.1.1`) as development dependencies and update your lockfile. Merge the publisher types
+   and settings into `src/config/site.ts` and copy `src/lib/structured-data.ts`
+   with its tests.
+2. For CMS editing, also merge the publisher model and registry entry in
+   `src/config/content-models/`, the loader in `src/config/publisher.ts` and
+   `src/content/publisher.json`. For configuration alone, follow the minimal
+   starter’s head component to avoid loading a collection.
+3. Merge the page props and rendering changes in `BaseLayout.astro` and
+   `SeoHead.astro`. Replace any hand-written JSON-LD, carrying custom nodes
+   into `structuredDataNodes`. Review profile, article, draft and excluded
+   routes against the [structured data guide](../templates/default/docs/guides/structured-data.md).
+4. Merge the checks in `scripts/validate-build.ts` and associated tests.
+   Run `npm run quality` and inspect the home page, a profile and an article
+   where available. Confirm the graph contains only public details.
