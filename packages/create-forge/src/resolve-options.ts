@@ -254,6 +254,7 @@ export const resolveOptions = async (
     repository,
     install,
     git,
+    ...(provided.publisher === undefined ? {} : { publisher: provided.publisher }),
     ...(provided.cmsPublishMode === undefined ? {} : { cmsPublishMode: provided.cmsPublishMode }),
     ...(security === undefined ? {} : { security }),
     ...(provided.nodeVersion === undefined ? {} : { nodeVersion: nodeVersion.data }),

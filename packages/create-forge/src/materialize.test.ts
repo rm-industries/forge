@@ -55,7 +55,7 @@ const createTemplate = async (fixture: string) => {
   );
   await writeFile(
     join(template, 'src', 'config', 'site.ts'),
-    `export const site = {\n  name: '${templateTokens.siteName}',\n  description: '${templateTokens.description}',\n  author: '${templateTokens.author}',\n  repository: '${templateTokens.repository}',\n  cmsPublishMode: '${templateTokens.cmsPublishMode}',\n};\n`,
+    `export const site = {\n  name: '${templateTokens.siteName}',\n  description: '${templateTokens.description}',\n  author: '${templateTokens.author}',\n  repository: '${templateTokens.repository}',\n  structuredData: { kind: '${templateTokens.publisher}' },\n  cmsPublishMode: '${templateTokens.cmsPublishMode}',\n};\n`,
   );
   await writeFile(join(template, 'astro.config.ts'), `export default { site: '${templateTokens.url}' };\n`);
   await writeFile(join(template, '.github', 'actions', 'setup-project', 'action.yml'), 'existing shared fixture\n');
@@ -103,6 +103,7 @@ describe('template materialization', () => {
 
       expect(result.destination).toBe(generated);
       expect(metadata).toMatchObject({ name: options.packageName, version: '0.0.0', private: true });
+      expect(site).toContain("kind: 'organization'");
       expect(site).toContain("name: 'Generated Site'");
       expect(site).toContain("repository: 'example/generated-site'");
       expect(securityWorkflow).toContain(`cron: '${scheduleMinutes.security} 5 * * 1'`);

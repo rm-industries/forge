@@ -57,12 +57,12 @@ try {
   renameSync(join(site, 'markdownlint-cli2.mjs'), join(site, '.markdownlint-cli2.mjs'));
   const registryPath = join(site, 'src/config/content-models/registry.ts');
   const registrySource = readFileSync(registryPath, 'utf8');
-  assert(registrySource.includes('defineModels([articleContentModel])'));
+  assert(registrySource.includes('defineModels([articleContentModel, publisherContentModel])'));
   writeFileSync(
     registryPath,
     registrySource.replace(
-      'export const contentModels = defineModels([articleContentModel])',
-      "import { pagesModel } from './pages.ts';\n\nexport const contentModels = defineModels([articleContentModel, pagesModel])",
+      'export const contentModels = defineModels([articleContentModel, publisherContentModel])',
+      "import { pagesModel } from './pages.ts';\n\nexport const contentModels = defineModels([articleContentModel, publisherContentModel, pagesModel])",
     ),
   );
   npm(site, 'run', 'build');

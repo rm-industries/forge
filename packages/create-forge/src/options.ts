@@ -15,6 +15,7 @@ export type GeneratorOptions = {
   author: string;
   url: string;
   repository: string;
+  publisher?: 'person' | 'organization' | 'local-business';
   cmsPublishMode?: 'direct' | 'editorial';
   security?: SecurityConfig;
   install: boolean;

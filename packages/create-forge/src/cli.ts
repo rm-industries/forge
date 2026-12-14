@@ -38,6 +38,13 @@ const parseArguments = (args: readonly string[], version: string) => {
     .option('--name <name>', 'npm package name (defaults to the directory basename)')
     .option('--site-name <name>', 'site name')
     .option('--description <text>', 'site description')
+    .addOption(
+      new Option('--publisher <kind>', 'publisher kind (default: organization)').choices([
+        'person',
+        'organization',
+        'local-business',
+      ]),
+    )
     .option('--author <name>', 'site author')
     .option('--url <url>', 'absolute canonical HTTP(S) URL')
     .option('--repository <owner/repository>', 'GitHub repository or an empty value')
@@ -102,6 +109,7 @@ const parseArguments = (args: readonly string[], version: string) => {
     author: raw.author,
     url: raw.url,
     repository: raw.repository,
+    publisher: raw.publisher,
     cmsPublishMode: raw.cmsPublishMode,
     securityTxt: raw.securityTxt,
     securityContacts: raw.securityContact,

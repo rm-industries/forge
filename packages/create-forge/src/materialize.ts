@@ -187,6 +187,7 @@ const customizeTemplate = async (
   siteConfig = replaceToken(siteConfig, templateTokens.description, options.description, 'description');
   siteConfig = replaceToken(siteConfig, templateTokens.author, options.author, 'author');
   siteConfig = replaceToken(siteConfig, templateTokens.repository, options.repository, 'repository');
+  siteConfig = replaceToken(siteConfig, templateTokens.publisher, options.publisher ?? 'organization', 'publisher');
   if (options.starter !== 'minimal') {
     siteConfig = replaceToken(
       siteConfig,

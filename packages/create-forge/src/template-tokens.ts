@@ -6,6 +6,7 @@ export const templateTokens = Object.freeze({
   description: `${prefix}DESCRIPTION__`,
   author: `${prefix}AUTHOR__`,
   url: `${prefix}URL__`,
+  publisher: `${prefix}PUBLISHER__`,
   cmsPublishMode: `${prefix}CMS_PUBLISH_MODE__`,
   repository: `${prefix}REPOSITORY__`,
   securityScheduleMinute: `${prefix}SECURITY_SCHEDULE_MINUTE__`,

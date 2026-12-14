@@ -7,9 +7,11 @@ export default {
   gitignore: '.gitignore',
   customRules: [rule],
   config: { ...markdownRules, 'forge/frontmatter-order': false },
-  overrides: contentModels.map((model) => ({
-    filter: [`${model.folder}/**/*.md`],
-    config: { 'forge/frontmatter-order': frontmatterOrderFromModel(model) },
-    combine: 'merge',
-  })),
+  overrides: contentModels
+    .filter((model) => model.storage !== 'file')
+    .map((model) => ({
+      filter: [`${model.folder}/**/*.md`],
+      config: { 'forge/frontmatter-order': frontmatterOrderFromModel(model) },
+      combine: 'merge',
+    })),
 };

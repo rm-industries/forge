@@ -6,9 +6,11 @@ import { sveltiaConfig } from './config.ts';
 test('derives CMS collections and fields from every shared model', () => {
   expect(sveltiaConfig.collections.map(({ name }) => name)).toEqual(contentModels.map(({ name }) => name));
   for (const model of contentModels) {
-    expect(sveltiaConfig.collections.find(({ name }) => name === model.name)?.fields.map(({ name }) => name)).toEqual([
+    const collection = sveltiaConfig.collections.find(({ name }) => name === model.name);
+    const fields = collection && 'files' in collection ? collection.files[0]?.fields : collection?.fields;
+    expect(fields?.map(({ name }) => name)).toEqual([
       ...Object.keys(model.fields),
-      ...(model.body ? [model.body.name ?? 'body'] : []),
+      ...('body' in model && model.body ? [model.body.name ?? 'body'] : []),
     ]);
   }
 });
@@ -21,4 +23,18 @@ test('keeps authentication credentials outside the configuration', () => {
 
 test('serializes the generated configuration', () => {
   expect(() => JSON.stringify(sveltiaConfig)).not.toThrow();
+});
+
+test('lets editors update public publisher contact details', () => {
+  expect(sveltiaConfig.collections).toContainEqual(
+    expect.objectContaining({
+      name: 'publisher',
+      files: [
+        expect.objectContaining({
+          file: 'src/content/publisher.json',
+          fields: expect.arrayContaining([expect.objectContaining({ name: 'telephone', required: false })]),
+        }),
+      ],
+    }),
+  );
 });

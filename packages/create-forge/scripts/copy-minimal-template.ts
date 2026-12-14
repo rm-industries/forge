@@ -13,6 +13,8 @@ const omittedPaths = [
   'src/components/navigation/Pagination.astro',
   'src/components/ui/Card.astro',
   'src/config/content-models',
+  'src/config/publisher.ts',
+  'src/config/publisher.test.ts',
   'src/content',
   'src/content.config.ts',
   'src/content.config.test.ts',
@@ -92,6 +94,8 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
     [' {type} {publishedTime}'],
   ]);
   await edit('src/components/seo/SeoHead.astro', [
+    ["import { getPublisherDetails } from '../../config/publisher';\n"],
+    ['await getPublisherDetails()', '{}'],
     [/  type\?: 'article' \| 'website';\n  publishedTime\?: string;\n/u],
     [
       /(const\s*\{[^{}]*?),\s*type\s*=\s*'website'\s*,\s*publishedTime(?=\s*(?:,[^{}]*)?\}\s*=\s*Astro\.props\b)/u,
