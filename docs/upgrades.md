@@ -37,8 +37,8 @@ See [quality and troubleshooting](quality-and-troubleshooting.md) and
 
 ## Adopt structured data in an existing site
 
-1. Compare the matching starter with your site. Add its pinned `schema-dts`
-   development dependency and update your lockfile. Merge the publisher types
+1. Compare the matching starter with your site. Add `schema-dts` (`^2.1.0`) and
+   `parse5` (`^8.1.1`) as development dependencies and update your lockfile. Merge the publisher types
    and settings into `src/config/site.ts` and copy `src/lib/structured-data.ts`
    with its tests.
 2. For CMS editing, also merge the publisher model and registry entry in

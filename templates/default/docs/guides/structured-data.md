@@ -45,7 +45,8 @@ self-serving reviews and ratings. Keep the data consistent with visible content.
 - Ordinary pages emit a `WebPage`. Add `profile` to `BaseLayout` for an About
   or resume page focused on the publisher. The resulting `ProfilePage` points
   to the publisher as its main entity.
-- For an article, pass `type="article"`, a title, description and ISO timestamp
+- In the default starter, article pages pass `type="article"`, a title,
+  description and ISO timestamp
   in `publishedTime`. The linked `BlogPosting` includes the headline, description,
   canonical URL, image, author and dates. Set `modifiedTime` when editing an
   article. Otherwise the modification date defaults to the publication date.
