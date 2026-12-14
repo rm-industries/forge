@@ -8,14 +8,8 @@ import type { PageMetadata } from '../lib/structured-data';
 import '../styles/global.css';
 
 interface Props extends PageMetadata {
-  title?: string;
-  description?: string;
   canonicalPath?: string;
-  type?: 'article' | 'website';
-  publishedTime?: string;
 }
-
-const { title, description, canonicalPath, type, publishedTime, ...metadata } = Astro.props;
 ---
 
 <!doctype html>
@@ -23,7 +17,7 @@ const { title, description, canonicalPath, type, publishedTime, ...metadata } = 
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
-    <SeoHead {title} {description} {canonicalPath} {type} {publishedTime} {...metadata} />
+    <SeoHead {...Astro.props} />
     <ThemeHead />
   </head>
   <body>

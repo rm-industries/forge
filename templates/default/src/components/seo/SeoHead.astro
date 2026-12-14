@@ -5,11 +5,7 @@ import { resolveSiteHref } from '../../lib/paths';
 import { structuredData, serializeGraph, type PageMetadata } from '../../lib/structured-data';
 
 interface Props extends PageMetadata {
-  title?: string;
-  description?: string;
   canonicalPath?: string;
-  type?: 'article' | 'website';
-  publishedTime?: string;
 }
 
 const {

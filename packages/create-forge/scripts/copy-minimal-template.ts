@@ -67,6 +67,8 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
     delete manifest.dependencies[name];
   }
   delete manifest.devDependencies['@tailwindcss/typography'];
+  // Without browser-oxfmt's peer constraint, 0.83 reformats the starter's Astro files.
+  manifest.devDependencies.oxfmt = '^0.82.0';
   await writeFile(manifestPath, `${JSON.stringify(manifest, undefined, 2)}\n`);
 
   await edit('.github/dependabot.yml', [
@@ -88,15 +90,9 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
     [/test\('derives CMS branding[\s\S]*?^\}\);\n\n/mu],
     ['/articles/_astro/', '/_astro/'],
   ]);
-  await edit('src/layouts/BaseLayout.astro', [
-    [/  type\?: 'article' \| 'website';\n  publishedTime\?: string;\n/u],
-    [', type, publishedTime'],
-    [' {type} {publishedTime}'],
-  ]);
   await edit('src/components/seo/SeoHead.astro', [
     ["import { getPublisherDetails } from '../../config/publisher';\n"],
     ['await getPublisherDetails()', '{}'],
-    [/  type\?: 'article' \| 'website';\n  publishedTime\?: string;\n/u],
     [
       /(const\s*\{[^{}]*?),\s*type\s*=\s*'website'\s*,\s*publishedTime(?=\s*(?:,[^{}]*)?\}\s*=\s*Astro\.props\b)/u,
       '$1',

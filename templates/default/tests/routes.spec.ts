@@ -36,7 +36,9 @@ test('links each public page to its site and publisher in a single JSON-LD graph
     const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
     const nodes = JSON.parse(await script.innerText())['@graph'];
     expect(nodes).toContainEqual(expect.objectContaining({ ...publisher, url: root }));
-    expect(nodes).toContainEqual(expect.objectContaining({ ...website, '@type': 'WebSite', publisher }));
+    expect(nodes).toContainEqual(
+      expect.objectContaining({ ...website, '@type': 'WebSite', publisher: expect.objectContaining(publisher) }),
+    );
     const webpage = { '@id': canonical + '#webpage' };
     expect(nodes).toContainEqual(
       expect.objectContaining({
@@ -54,7 +56,8 @@ test('links each public page to its site and publisher in a single JSON-LD graph
     if (route === '/about/') {
       expect(nodes).toContainEqual(expect.objectContaining({ ...webpage, mainEntity: publisher }));
     }
-    if (await page.locator('meta[property="og:type"][content="article"]').count()) {
+    if (/^\/articles\/[^/]+\/$/u.test(route)) {
+      await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'article');
       expect(nodes).toContainEqual(
         expect.objectContaining({
           '@id': canonical + '#article',

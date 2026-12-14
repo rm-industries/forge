@@ -27,7 +27,7 @@ const website = { '@id': root + '#website' };
 const page = (url = root, extra: object[] = []) => {
   const graph = [
     { ...publisher, '@type': 'Organization', name: 'Forge', url: root, logo: root + 'logo.png' },
-    { ...website, '@type': 'WebSite', name: 'Forge', url: root, publisher },
+    { ...website, '@type': 'WebSite', name: 'Forge', url: root, publisher: { ...publisher, '@type': 'Organization' } },
     { '@id': url + '#webpage', '@type': 'WebPage', name: 'Page', url, isPartOf: website },
     ...extra,
   ];
@@ -88,6 +88,8 @@ describe('generated build validation', () => {
     [page().replace('href="https:', 'href="http:'), 'canonical'],
     [page().replace('"logo"', '"other"'), 'logo'],
     [page().replace('#publisher', '#other'), 'publisher'],
+    [page().replace('Organization', 'Product'), 'publisher'],
+    [page().replace('"isPartOf"', '"breadcrumb":{"@id":"https://example.org/#absent"},"isPartOf"'), 'breadcrumb'],
     [page().replace('WebSite', 'Other'), 'WebSite'],
     [page().replace('WebPage', 'ProfilePage'), 'mainEntity'],
     [page().replace('"name":"Forge"', '"name":""'), 'name'],

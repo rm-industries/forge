@@ -45,11 +45,17 @@ const validateGraph = (data: unknown, canonical: string | undefined, isArticle: 
   if (websites.length !== 1 || pages.length !== 1)
     throw new Error('Expected one WebSite and one WebPage or ProfilePage');
   const site = z
-    .object({ '@id': z.httpUrl(), name: nonEmpty, url: z.httpUrl(), publisher: reference })
+    .object({
+      '@id': z.httpUrl(),
+      name: nonEmpty,
+      url: z.httpUrl(),
+      publisher: reference.extend({ '@type': nonEmpty }),
+    })
     .parse(websites[0]);
   const publishers = nodes.filter((node) => node['@id'] === site.publisher['@id']);
   if (publishers.length !== 1) throw new Error('WebSite must reference exactly one publisher');
   const publisher = publishers[0];
+  if (publisher['@type'] !== site.publisher['@type']) throw new Error('WebSite publisher type mismatch');
   const imageField = publisher['@type'] === 'Person' ? 'image' : 'logo';
   z.object({ name: nonEmpty, url: z.literal(site.url), [imageField]: z.httpUrl() }).parse(publisher);
   const page = pages[0];
@@ -58,6 +64,12 @@ const validateGraph = (data: unknown, canonical: string | undefined, isArticle: 
   z.object({ name: nonEmpty, isPartOf: z.object({ '@id': z.literal(site['@id']) }) }).parse(page);
   if (page['@type'] === 'ProfilePage')
     z.object({ mainEntity: z.object({ '@id': z.literal(site.publisher['@id']) }) }).parse(page);
+
+  if (page.breadcrumb !== undefined) {
+    const breadcrumb = reference.parse(page.breadcrumb);
+    if (!nodes.some((node) => node['@type'] === 'BreadcrumbList' && node['@id'] === breadcrumb['@id']))
+      throw new Error('Page breadcrumb must reference a BreadcrumbList');
+  }
 
   const articles = nodes.filter((node) => node['@type'] === 'BlogPosting');
   if (articles.length > 1 || (isArticle && !articles.length))

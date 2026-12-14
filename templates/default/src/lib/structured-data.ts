@@ -7,6 +7,10 @@ export interface PageMetadata {
   profile?: boolean;
   draft?: boolean;
   noindex?: boolean;
+  type?: 'article' | 'website';
+  title?: string;
+  description?: string;
+  publishedTime?: string;
   modifiedTime?: string;
 }
 
@@ -14,10 +18,6 @@ interface Page extends PageMetadata {
   root: string;
   canonical: string;
   image: string;
-  type?: 'article' | 'website';
-  title?: string;
-  description?: string;
-  publishedTime?: string;
 }
 
 export function structuredData(site: SiteConfig, page: Page, details: PublisherDetails = {}): Graph | undefined {
@@ -59,14 +59,22 @@ export function structuredData(site: SiteConfig, page: Page, details: PublisherD
   const title = page.title ?? site.name;
   const segments = canonical.slice(root.length).split('/').filter(Boolean);
   const breadcrumb = segments.length > 1 ? { '@id': canonical + '#breadcrumb' } : undefined;
-  const nodes: Thing[] = [
+  const publisherNode =
     site.structuredData?.kind === 'person'
-      ? { ...identity, '@type': 'Person', image: page.image }
+      ? ({ ...identity, '@type': 'Person', image: page.image } as const)
       : site.structuredData?.kind === 'local-business'
         ? // TypeScript cannot distribute the configured subtype over the LocalBusiness union.
-          ({ ...business, '@type': site.structuredData.type ?? business['@type'] } as LocalBusiness)
-        : { ...organization, '@type': 'Organization' },
-    { ...website, '@type': 'WebSite', name: site.name, url: root, publisher },
+          ({ ...business, '@type': site.structuredData.type ?? business['@type'] } as Exclude<LocalBusiness, string>)
+        : ({ ...organization, '@type': 'Organization' } as const);
+  const nodes: Thing[] = [
+    publisherNode,
+    {
+      ...website,
+      '@type': 'WebSite',
+      name: site.name,
+      url: root,
+      publisher: { ...publisher, '@type': publisherNode['@type'] },
+    },
     {
       ...webpage,
       '@type': page.profile ? 'ProfilePage' : 'WebPage',
