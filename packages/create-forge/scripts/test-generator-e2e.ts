@@ -521,6 +521,7 @@ try {
     if (!body.includes(`Expires: ${expiration}\n`))
       throw new Error(`Rolling security.txt did not advance to ${expiration} at build time ${time}.`);
   }
+  await assertPublisherBuilds(executable, defaultDirectory, 'default');
   await rm(join(defaultDirectory, 'node_modules'), { recursive: true, force: true });
 
   const scopedDirectory = join(projectsDirectory, 'scoped-site');
@@ -838,7 +839,6 @@ try {
     throw new Error('The installed deployment CLI must match the resolved Wrangler version.');
   }
 
-  await assertPublisherBuilds(executable, defaultDirectory, 'default');
   await assertPublisherBuilds(executable, cloudflareDirectory, 'minimal');
 
   const conflictDirectory = join(projectsDirectory, 'conflict-site');
