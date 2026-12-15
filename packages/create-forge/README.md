@@ -211,7 +211,7 @@ token with Cloudflare Pages Edit permission scoped to the intended account. On
 GitHub, store these as secrets on the generated deployment environment and configure
 its branch restrictions. On GitLab, use masked, protected, environment-scoped variables
 for the deployment environment and protect its source branch. Do not expose the
-token to pull/merge requests or validation jobs. The smoke job needs no token.
+token to pull/merge requests or validation jobs. The smoke job does not need the Pages API token.
 
 Wrangler's bootstrap version range comes from create-forge's development dependencies,
 maintained by Forge's existing Dependabot configuration and captured during packaging.
@@ -277,6 +277,36 @@ Generated sites include deployment setup in their `README.md` with their selecte
 branches, primary CI, workflow locations and provider setup requirements. The guide
 records bootstrap choices; it is consumer-owned documentation, not retained Forge
 configuration. Update it alongside the YAML when changing deployment behavior.
+
+### Protect staging
+
+```sh
+npm create @rm-industries/forge website -- \
+  --ci-providers github --primary-ci github \
+  --deployment '{"name":"production","sourceBranch":"main","target":"cloudflare-pages","project":"example-live","url":"https://example.com"}' \
+  --deployment '{"name":"staging","sourceBranch":"dev","target":"cloudflare-pages","project":"example-stage","url":"https://stage.example.com","syncBranch":true,"smokeHeaders":{"CF-Access-Client-Id":"CF_ACCESS_ID","CF-Access-Client-Secret":"CF_ACCESS_SECRET"}}'
+```
+
+Forge selects the deployment named `production`, otherwise the one on `main`.
+If neither matches, all deployments use non-production defaults. This selection
+does not depend on argument order or query the remote default branch.
+
+- `indexable` and `cms` are independent booleans. Both default to true in
+  production and false elsewhere. Set `"indexable":true` for a public preview
+  or `"cms":false` to omit production admin and formatter assets. Enabling
+  staging CMS still edits the configured CMS branch, potentially production.
+  The minimal starter has no CMS.
+- `smokeHeaders` maps request headers to CI secret **names**. Provision the
+  Cloudflare Access service token separately. Store values in GitHub environment
+  secrets or masked, protected, environment-scoped GitLab variables. Restrict
+  access to the deployment branch. Never paste credentials into the command.
+- `syncBranch` defaults to false. Enable it on a non-production deployment
+  with a separate production source and GitHub as primary CI. Allow Actions to
+  create pull requests. Production pushes open or reuse a sync PR into staging.
+  On GitLab, omit this option and open merge requests manually. Promote staging
+  to production with a merge commit, never a squash or rebase.
+
+For existing sites, follow the [manual upgrade guide](https://github.com/rm-industries/forge/blob/main/docs/upgrades.md#add-deployment-safeguards).
 
 ## Fresh dependency delivery
 

@@ -2,7 +2,7 @@ import { posix } from 'node:path';
 
 import { stringify } from 'yaml';
 
-import { resolveDeployments } from './ci/deployment.ts';
+import { productionDeployment, resolveDeployments } from './ci/deployment.ts';
 import {
   generationOptionsSchema,
   githubRenewal,
@@ -94,6 +94,59 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
     'Explicit public URLs must already point to their deployment destinations. Configure',
     'custom domains and DNS with the hosting provider before relying on smoke checks.',
   );
+  const production = productionDeployment(deployments);
+  sections.push(
+    '',
+    '### Deployment safeguards',
+    '',
+    !config.deployments
+      ? 'The default Pages deployment uses production settings.'
+      : production
+        ? `Production is \`${production.name}\` on \`${production.sourceBranch}\`.`
+        : 'No production deployment was selected.',
+    'For explicit plans Forge selects the environment named `production` first, then the one on `main`.',
+    'Only that environment defaults to `indexable: true` and `cms: true`. All others',
+    'default to false for both. Override either independently in the deployment plan.',
+    '',
+    'With indexing off, pages use `noindex, nofollow`, robots.txt disallows crawling,',
+    'and builds omit sitemaps and JSON-LD. With CMS off, the default starter omits',
+    '`/admin` and its formatter. Enabling CMS on staging still writes to the',
+    'configured CMS branch, which may be production. The minimal starter has no CMS.',
+    '',
+    'For manual upgrades, merge the matching template changes for SEO, admin routing',
+    'and build validation. Set `FORGE_INDEXABLE` and `FORGE_CMS` to the quoted strings',
+    '`"true"` or `"false"` in the branch build and `validate:build` jobs. Leave them',
+    'unset locally and on pull or merge requests for production behavior. See the',
+    '[manual upgrade guide](https://github.com/rm-industries/forge/blob/main/docs/upgrades.md#add-deployment-safeguards).',
+    '',
+    '### Access gates',
+    '',
+    'Use a separate access gate for private sites. For Cloudflare Access, authorize a',
+    'service token and map header names to secret names in `smokeHeaders`, for example',
+    '',
+    '```json',
+    '{"CF-Access-Client-Id":"CF_ACCESS_ID","CF-Access-Client-Secret":"CF_ACCESS_SECRET"}',
+    '```',
+    '',
+    config.primary === 'github'
+      ? 'Store values in GitHub environment secrets restricted to the deployment branch.'
+      : 'Use masked, protected, environment-scoped GitLab variables and protect the source branch.',
+    'Use the final HTTPS URL. Keep values out of YAML, logs and artifacts.',
+    '',
+    '### Promotion and sync',
+    '',
+    'Review staging changes and promote staging into production with a merge commit.',
+    'Never squash or rebase. Merge production fixes back into staging to preserve history.',
+  );
+  if (deployments.some(({ syncBranch }) => syncBranch))
+    sections.push(
+      '',
+      `Allow Actions to create pull requests. On production pushes the [sync workflow](${link(workflowPath('sync', config))})`,
+      'opens or reuses a pull request into each `syncBranch` target that lacks the production tip.',
+      'Resolve conflicts manually. The workflow never merges or force-pushes.',
+    );
+  if (config.primary === 'gitlab')
+    sections.push('GitLab has no generated sync job. Open a manual merge request for production fixes.');
   if (deployments.some((deployment) => deployment.target === 'github-pages'))
     sections.push(
       '',
@@ -137,7 +190,7 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
       'Use a token with Pages Edit permission scoped to the intended account. On GitHub, use',
       'environment secrets with source-branch restrictions. On GitLab, use masked, protected,',
       'environment-scoped variables and protect the source branch. Keep credentials out of',
-      'pull/merge requests, validation jobs and this guide. Smoke checks need no token.',
+      'pull/merge requests, validation jobs and this guide. Smoke checks do not need the Pages API token.',
       '',
       'Wrangler lives in the site development dependencies and lockfile. Dependabot updates',
       'that dependency. Bootstrap resolves its lockfile through npm even with `--no-install`.',

@@ -42,7 +42,8 @@ configured project base path. Preserve the CMS's other style, image and font
 permissions when adding a CSP.
 
 To roll back this integration, remove the `registerCustomFormat` call in
-`src/pages/admin/index.astro` and `sveltiaFormatter()` from `astro.config.ts`;
+`src/components/admin/index.astro` and `cms && sveltiaFormatter()` from `astro.config.ts`.
+Keep `cms && admin` and `scripts/admin.ts` to retain the editor route.
 Sveltia will then save using its native serialization without browser formatting.
 
 ## Start here

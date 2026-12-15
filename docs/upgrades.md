@@ -35,6 +35,33 @@ rollback commit; reverting tooling must not discard content or editor drafts.
 See [quality and troubleshooting](quality-and-troubleshooting.md) and
 [compatibility](support-policy.md) when an update fails.
 
+## Add deployment safeguards
+
+1. Compare your site with the matching starter. Copy `scripts/deployment.ts`
+   and merge the changes to `astro.config.ts`, `src/components/seo/SeoHead.astro`,
+   `src/pages/robots.txt.ts` and `scripts/validate-build.ts` with their tests.
+   In CMS sites, move `src/pages/admin/index.astro` to
+   `src/components/admin/index.astro`. Copy `scripts/admin.ts` to register
+   the route conditionally. Gate the formatter integration separately with
+   the same CMS flag so disabling formatting alone keeps the editor available.
+2. In your CI YAML, set `FORGE_INDEXABLE` and `FORGE_CMS` to `"false"` for
+   staging pushes alongside `PUBLIC_SITE_URL`. Apply the same values to
+   build and validation. Leave both unset for production, local and request
+   builds. Run `npm run build` and `npm run validate:build` in both modes.
+   Check that staging omits the sitemap, JSON-LD and admin assets and that
+   production retains your intended output.
+3. For a gate, merge `playwright.smoke.config.ts`, `tests/support/smoke.ts`,
+   its tests and `tests/smoke/`. In the protected smoke job, set
+   `FORGE_SMOKE_HEADERS` to `CF-Access-Client-Id,CF-Access-Client-Secret`.
+   Map `FORGE_SMOKE_SECRET_0` and `FORGE_SMOKE_SECRET_1` in that order to
+   environment secrets. On GitLab use the deployment environment with
+   `action: verify` and masked, protected, environment-scoped variables.
+   Remove smoke artifact uploads and keep secret values out of logs.
+4. Follow the [promotion flow](deployment.md#production-and-staging).
+   To automate GitHub sync, copy the sync workflow from a separate sample
+   project built with your branch names and `syncBranch` enabled on staging.
+   Review its permissions and triggers before enabling it.
+
 ## Adopt structured data in an existing site
 
 1. Compare the matching starter with your site. Add `schema-dts` (`^2.1.0`) and

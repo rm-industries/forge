@@ -15,7 +15,7 @@ serve allowlisted assets with appropriate MIME types in development, and copy
 the complete published module/worker/WASM tree plus `policy.json` at build time.
 Keep the asset root relative to the site's configured deployment base.
 
-`templates/default/src/pages/admin/index.astro` registers the native frontmatter
+`templates/default/src/components/admin/index.astro` registers the native frontmatter
 callback before CMS initialization. It awaits Sveltia serialization first, then
 lazily imports the formatter and fetches the verified policy. Failed entry
 imports use a fresh URL on retry; rejected formatting blocks saving with an
