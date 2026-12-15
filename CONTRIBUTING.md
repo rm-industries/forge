@@ -68,11 +68,11 @@ replacing the historical 27 contexts remains a separately approved settings chan
 Use `npm run test:contracts` for root contracts, `npm run test:integration` for the
 model integration, and `npm run test:root` for both. Template customization uses
 `npm run test:template:customization`; `npm run test:template:previews` runs two
-template builds, one under a base path, on parallel preview ports. Native GitLab project includes follow the
-same ownership through change rules. The packed generator CMS singleton browser
-check is a GitHub-only exception. The GitHub candidate job runs it in Chromium
-for generator, template, and content-model changes. GitLab does not run this
-browser check. Its generator job change rules omit content-model source paths.
+template builds, one under a base path, on parallel preview ports. Native GitLab
+project includes follow the same ownership through change rules. The packed
+generator CMS singleton browser check is a GitHub-only exception. The GitHub
+candidate job runs it in Chromium for generator, template, and content-model
+changes. GitLab does not run this browser check. Its generator job change rules omit content-model source paths.
 The generated browser check freshness test follows the same GitHub-only pattern.
 
 Workflow syntax/security and source security keep their existing responsibilities.
