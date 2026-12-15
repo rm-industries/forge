@@ -108,6 +108,105 @@ When adding or changing a field:
 Do not create a separate CMS YAML schema. A second schema can drift from the
 validation applied during builds.
 
+## Test collection code with Vitest
+
+Unit tests run in Vitest, which cannot read populated collections from Astro's
+build-time content store. Test transformations with known entries and replace
+`getCollection()` when testing a caller. A production build still exercises
+the real loader.
+
+### What `astro sync` prepares
+
+`astro sync` runs the collection loaders, generates the `astro:content` types
+and collection schemas in `.astro/`, and writes the loaded entries to the build
+content store under `node_modules/.astro/`. A green sync proves that the
+content config loads. It does not make those entries available to Vitest.
+
+The project's Vitest configuration uses Astro's `getViteConfig()`, which runs
+Vite in development mode. With the Astro 7 release this starter installs,
+verified with 7.5, a development-mode `getCollection()` reads the store that
+`astro dev` writes in `.astro/`. After only `astro sync` or `astro build`, that
+store is missing: `getCollection()` logs a warning that the collection does not
+exist or is empty and resolves to `[]`. If a development server ran earlier, it
+returns that server's snapshot instead, which can differ from the files now on
+disk. Either way, an assertion such as "every article has a title" passes over
+an empty list. Do not rely on the real `getCollection()` in a unit test.
+
+### Test a transformation with known entries
+
+Keep the rule in a pure function that takes the loaded entries. The starter's
+[`src/lib/articles.ts`](../templates/default/src/lib/articles.ts) exports `selectArticles()`, which
+drops drafts and orders articles newest first. Its
+[unit test](../templates/default/src/lib/articles.test.ts) passes nonempty fixtures and asserts
+the exact IDs in order:
+
+```ts
+const article = (id: string, publishedAt: string, draft = false) =>
+  ({ id, collection: 'articles', data: { title: id, publishedAt: new Date(publishedAt), draft } }) as Article;
+
+// Known, nonempty entries: an unexpectedly empty result cannot equal these expectations.
+const fixtures = [
+  article('calm-start', '2026-03-14'),
+  article('future-draft', '2027-01-01', true),
+  article('accessible-by-default', '2026-01-30'),
+  article('content-travels', '2026-02-21'),
+];
+
+const ids = (entries: readonly Article[]) => entries.map(({ id }) => id);
+
+test('selects published articles newest first from known entries', () => {
+  expect(ids(selectArticles(fixtures))).toEqual(['calm-start', 'content-travels', 'accessible-by-default']);
+});
+```
+
+An empty or reordered result fails this test. Avoid assertions that an empty
+list satisfies, such as checking every entry in a loop or only checking that
+the result is an array.
+
+### Replace `getCollection()` when testing a caller
+
+`getArticles()` loads the collection and passes the entries to
+`selectArticles()`. Its test replaces the `astro:content` module before
+importing the code under test and returns the same fixtures:
+
+```ts
+const { getCollection } = vi.hoisted(() => ({
+  getCollection: vi.fn<(name: 'articles') => Promise<Article[]>>(),
+}));
+
+vi.mock('astro:content', () => ({ getCollection }));
+
+import { getArticleNeighbors, getArticles, selectArticles, type Article } from './articles.ts';
+
+test('reads the articles collection and selects its entries', async () => {
+  getCollection.mockResolvedValue(fixtures);
+
+  await expect(getArticles()).resolves.toEqual([fixtures[0], fixtures[3], fixtures[2]]);
+  expect(getCollection).toHaveBeenCalledWith('articles');
+});
+```
+
+A passing test proves that the caller requests the `articles` collection and
+applies the selection to the entries it receives. It does not prove that Astro
+found the Markdown files, parsed their front matter, or validated them against
+the content model, because the fixtures replace all of that. Fixtures are typed
+as `Article` by a cast, so keep their fields consistent with the model.
+
+### What still needs a production build
+
+Run the build to check the real loader, schema validation, and rendered pages:
+
+```sh
+npm run build
+npm run validate:build
+```
+
+The build loads every entry and applies the content model, and
+`validate:build` checks the required pages and the feed in `dist/`. Run
+`npm run test:coverage` for the unit tests. Content tests use the existing
+coverage thresholds; do not exclude collection code from coverage to make them
+pass.
+
 ## Media
 
 The default CMS stores uploaded media under `public/assets/` and publishes it
