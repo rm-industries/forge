@@ -67,14 +67,14 @@ export const siteWork = defineWork({
   'validate-build': { name: 'Validate build', commands: ['npm run validate:build'], needs: ['build'] },
   'browser-tests': {
     name: 'Browser and accessibility tests',
-    commands: ['npm run test:e2e'],
+    commands: ['npm run test:e2e:prebuilt'],
     needs: ['build'],
     browsers: ['chromium', 'firefox', 'webkit'],
     artifacts: ['playwright-report', 'test-results'],
   },
   lighthouse: {
     name: 'Lighthouse budgets',
-    commands: ['npm run lighthouse:ci'],
+    commands: ['npm run lighthouse:ci:prebuilt'],
     needs: ['build'],
     browsers: ['chromium'],
     artifacts: ['.lighthouseci'],

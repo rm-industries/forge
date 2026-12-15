@@ -92,7 +92,7 @@ const testCustomization = async () => {
     await run(defaultDirectory, ['install']);
     for (const command of ['test', 'build', 'validate:build']) await run(defaultDirectory, ['run', command]);
     await run(defaultDirectory, ['exec', '--', 'playwright', 'install', '--with-deps', 'chromium']);
-    await run(defaultDirectory, ['run', 'test:e2e', '--', '--project=chromium', '--workers=2']);
+    await run(defaultDirectory, ['run', 'test:e2e:prebuilt', '--', '--project=chromium', '--workers=2']);
     await access(join(defaultDirectory, 'dist/studio/index.html'));
     const article = await readFile(join(defaultDirectory, 'dist/articles/our-first-story/index.html'), 'utf8');
     if (!article.includes('Our first story')) throw new Error('Customized article was not built.');

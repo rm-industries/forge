@@ -54,3 +54,21 @@ test('generated Dependabot config requires coordinated formatter version updates
     });
   }
 });
+
+test('template browser and Lighthouse lanes check the restored shared build without rebuilding it', () => {
+  const github = parse(readFileSync(new URL('../.github/workflows/template.yml', import.meta.url), 'utf8'));
+  const gitlab = parse(readFileSync(new URL('../.gitlab/ci/template.yml', import.meta.url), 'utf8'));
+  const lanes = [
+    [github.jobs.browser.steps.map((step: { run?: string }) => step.run ?? ''), 'npm run test:e2e:prebuilt'],
+    [github.jobs.lighthouse.steps.map((step: { run?: string }) => step.run ?? ''), 'npm run lighthouse:ci:prebuilt'],
+    [gitlab['template-browser'].script, 'npm run test:e2e:prebuilt'],
+    [gitlab['template-lighthouse'].script, 'npm run lighthouse:ci:prebuilt'],
+  ] as const;
+  for (const [commands, check] of lanes) {
+    expect(commands).toContain(check);
+    const restore = commands.findIndex((run: string) => run.includes('build.tgz'));
+    expect(restore).toBeGreaterThan(-1);
+    expect(restore).toBeLessThan(commands.indexOf(check));
+    expect(commands.some((run: string) => /npm run build\b/u.test(run))).toBe(false);
+  }
+});

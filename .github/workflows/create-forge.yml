@@ -133,6 +133,11 @@ jobs:
         run: node packages/create-forge/scripts/test-generated-cms.ts
         env:
           FORGE_CLI_TARBALL: ${{ runner.temp }}/forge-packages/create-forge.tgz
+      - name: Verify generated browser checks build fresh output
+        if: matrix.primary
+        run: node packages/create-forge/scripts/test-build-freshness.ts
+        env:
+          FORGE_CLI_TARBALL: ${{ runner.temp }}/forge-packages/create-forge.tgz
   generated-source:
     name: Generate workflow scan fixture
     runs-on: ubuntu-latest
