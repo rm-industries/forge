@@ -51,6 +51,7 @@ Prefer DaisyUI component classes in templates. Use Tailwind utilities only for
 layout or behavior that DaisyUI does not provide, and keep ordinary CSS in
 \`src/styles/global.css\` or \`src/styles/print.css\`. Do not add component-local CSS
 for patterns that belong to a shared primitive.
+
 `;
 
 const systemReadme = `## Styling and themes

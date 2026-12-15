@@ -101,7 +101,7 @@ describe.each(['default', 'minimal'] as const)('custom system setup for the %s s
       '`src/styles/themes.css`',
       '`browserColor`',
       'npm run test:a11y',
-      '## Check theme changes',
+      'shared primitive.\n\n## Check theme changes',
     ])
       expect(guide).toContain(phrase);
     expect(await read(starter, 'AGENTS.md')).toContain('[src/styles/themes.css](src/styles/themes.css)');
