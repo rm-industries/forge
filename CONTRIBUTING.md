@@ -75,7 +75,7 @@ project includes follow the same ownership through change rules. The packed
 generator CMS singleton browser check is a GitHub-only exception. The GitHub
 candidate job runs it in Chromium for generator, template, and content-model
 changes. GitLab does not run this browser check. Its generator job change rules omit content-model source paths.
-The generated browser check freshness test follows the same GitHub-only pattern.
+The generated browser check freshness and theme verification tests follow the same GitHub-only pattern.
 
 Workflow syntax/security and source security keep their existing responsibilities.
 Repository and package checks use committed lockfiles. Template checks resolve a

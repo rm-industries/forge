@@ -232,6 +232,19 @@ stop both before a preview starts. The `:prebuilt` commands must check an
 existing build without rebuilding or changing it. GitHub runs this check in the
 primary generator runtime, next to the generated CMS check.
 
+### Generated theme verification
+
+Run `node packages/create-forge/scripts/test-generated-themes.ts` after `npm ci`.
+It packs the generator, installs one site's dependencies and Chromium, and
+generates representative theme setups that share them. Each site must build and
+pass its own `tests/theme.spec.ts` and `tests/accessibility.spec.ts` in
+Chromium. Sites cover:
+
+- Catppuccin: the system setup on the minimal starter.
+
+The packed generator test builds every theme setup for both starters without a
+browser. GitHub runs this check in the primary generator runtime.
+
 ### Generated CMS save verification
 
 Run `node packages/create-forge/scripts/test-generated-cms.ts` after

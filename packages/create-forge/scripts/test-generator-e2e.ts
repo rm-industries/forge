@@ -12,6 +12,7 @@ import { validateInternalLinks } from '../../../scripts/validate-documentation.t
 import { deriveCiPrefix, workflowPath } from '../src/ci/paths.ts';
 import { deriveScheduleMinutes } from '../src/schedule.ts';
 import { templateTokenPrefix } from '../src/template-tokens.ts';
+import { assertThemeFlagErrors, assertThemeMatrix } from './theme-matrix.ts';
 
 const lineEndingPattern = /\r?\n/u;
 
@@ -544,6 +545,8 @@ try {
       throw new Error(`Rolling security.txt did not advance to ${expiration} at build time ${time}.`);
   }
   await assertPublisherBuilds(executable, defaultDirectory, 'default');
+  await assertThemeFlagErrors(executable, fixtureDirectory);
+  await assertThemeMatrix(executable, fixtureDirectory, 'default', defaultDirectory);
   await rm(join(defaultDirectory, 'node_modules'), { recursive: true, force: true });
 
   const scopedDirectory = join(projectsDirectory, 'scoped-site');
@@ -868,6 +871,7 @@ try {
   }
 
   await assertPublisherBuilds(executable, cloudflareDirectory, 'minimal');
+  await assertThemeMatrix(executable, fixtureDirectory, 'minimal', cloudflareDirectory);
 
   const conflictDirectory = join(projectsDirectory, 'conflict-site');
   await mkdir(conflictDirectory);
@@ -893,7 +897,7 @@ try {
   }
 
   console.log(
-    `Verified ${tarball} across 19 isolated generator behavior fixtures and packed consumer build validation.`,
+    `Verified ${tarball} across 20 isolated generator behavior fixtures and packed consumer build validation.`,
   );
 } finally {
   await rm(fixtureDirectory, { recursive: true, force: true });

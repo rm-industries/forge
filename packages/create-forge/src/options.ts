@@ -9,6 +9,8 @@ export type GeneratorOptions = {
   deployments?: DeploymentEnvironment[];
   primaryCi?: 'github' | 'gitlab';
   starter?: 'default' | 'minimal';
+  theme?: 'catppuccin' | 'custom';
+  colorScheme?: 'system' | 'light' | 'dark';
   packageName: string;
   siteName: string;
   description: string;

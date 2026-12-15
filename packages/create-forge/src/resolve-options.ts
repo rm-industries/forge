@@ -247,6 +247,8 @@ export const resolveOptions = async (
     repositoryRoot,
     ...(provided.deployments === undefined ? {} : { deployments }),
     ...(provided.starter === undefined ? {} : { starter: provided.starter }),
+    ...(provided.theme === undefined ? {} : { theme: provided.theme }),
+    ...(provided.colorScheme === undefined ? {} : { colorScheme: provided.colorScheme }),
     packageName,
     siteName,
     description,

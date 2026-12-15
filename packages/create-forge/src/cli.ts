@@ -35,6 +35,16 @@ const parseArguments = (args: readonly string[], version: string) => {
     )
     .option('--node-version <major>', 'Node.js major for generated CI: 22,24,26 (default: 26)')
     .addOption(new Option('--starter <preset>', 'site starter (default: default)').choices(['default', 'minimal']))
+    .addOption(
+      new Option('--theme <preset>', 'starter palette (default: catppuccin)').choices(['catppuccin', 'custom']),
+    )
+    .addOption(
+      new Option('--color-scheme <mode>', 'supported color schemes (default: system)').choices([
+        'system',
+        'light',
+        'dark',
+      ]),
+    )
     .option('--name <name>', 'npm package name (defaults to the directory basename)')
     .option('--site-name <name>', 'site name')
     .option('--description <text>', 'site description')
@@ -103,6 +113,8 @@ const parseArguments = (args: readonly string[], version: string) => {
     deployments: raw.deployment.length ? raw.deployment : undefined,
     nodeVersion: raw.nodeVersion,
     starter: raw.starter,
+    theme: raw.theme,
+    colorScheme: raw.colorScheme,
     packageName: raw.name,
     siteName: raw.siteName,
     description: raw.description,

@@ -42,6 +42,10 @@ describe('CLI argument parsing', () => {
                                          (default: 26)
         --starter <preset>               site starter (default: default) (choices:
                                          "default", "minimal")
+        --theme <preset>                 starter palette (default: catppuccin)
+                                         (choices: "catppuccin", "custom")
+        --color-scheme <mode>            supported color schemes (default: system)
+                                         (choices: "system", "light", "dark")
         --name <name>                    npm package name (defaults to the directory
                                          basename)
         --site-name <name>               site name
@@ -130,6 +134,43 @@ describe('CLI argument parsing', () => {
       options: { nodeVersion: '24' },
     });
     expect((await runCli(['site', '--yes', '--node-version', '20'], '1.0.3')).output).toContain('22,24,26');
+  });
+  test('omits the theme and color scheme so the Catppuccin system default applies', async () => {
+    const result = await runCli(['site', '--yes'], '1.0.3', { interactive: false });
+    expect(result.options).not.toHaveProperty('theme');
+    expect(result.options).not.toHaveProperty('colorScheme');
+  });
+  test.each([
+    [['--theme', 'custom'], { theme: 'custom' }],
+    [['--theme', 'catppuccin'], { theme: 'catppuccin' }],
+    [['--color-scheme', 'light'], { colorScheme: 'light' }],
+    [['--color-scheme', 'dark'], { colorScheme: 'dark' }],
+    [['--color-scheme', 'system'], { colorScheme: 'system' }],
+    [
+      ['--theme', 'custom', '--color-scheme', 'dark', '--starter', 'minimal'],
+      { theme: 'custom', colorScheme: 'dark', starter: 'minimal' },
+    ],
+  ])('selects the palette setup %j', async (args, expected) => {
+    expect(await runCli(['site', '--yes', ...args], '1.0.3', { interactive: false })).toMatchObject({
+      exitCode: 0,
+      options: expected,
+    });
+  });
+  test.each([
+    [
+      '--theme',
+      'dracula',
+      "option '--theme <preset>' argument 'dracula' is invalid. Allowed choices are catppuccin, custom.",
+    ],
+    [
+      '--color-scheme',
+      'auto',
+      "option '--color-scheme <mode>' argument 'auto' is invalid. Allowed choices are system, light, dark.",
+    ],
+  ])('rejects an unsupported %s value', async (flag, value, message) => {
+    const result = await runCli(['site', '--yes', flag, value], '1.0.3', { interactive: false });
+    expect(result).toMatchObject({ exitCode: 1, output: expect.stringContaining(message) });
+    expect(result.options).toBeUndefined();
   });
   test('prints the installed package version', async () => {
     await expect(runCli(['--version'], '0.3.0-alpha.0')).resolves.toEqual({ output: '0.3.0-alpha.0\n', exitCode: 0 });

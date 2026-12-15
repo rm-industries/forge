@@ -140,6 +140,11 @@ jobs:
         run: node packages/create-forge/scripts/test-build-freshness.ts
         env:
           FORGE_CLI_TARBALL: ${{ runner.temp }}/forge-packages/create-forge.tgz
+      - name: Verify generated theme setups in Chromium
+        if: matrix.primary
+        run: node packages/create-forge/scripts/test-generated-themes.ts
+        env:
+          FORGE_CLI_TARBALL: ${{ runner.temp }}/forge-packages/create-forge.tgz
   generated-source:
     name: Generate workflow scan fixture
     runs-on: ubuntu-latest
