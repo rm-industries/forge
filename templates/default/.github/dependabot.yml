@@ -22,8 +22,13 @@ updates:
 
   - package-ecosystem: npm
     directory: /
-    # Update these packages together by hand. The browser engine must match the CLI exactly.
     ignore:
+      # Astro's checker does not support the next TypeScript major yet. Minor, patch and security
+      # updates still arrive. See "Upgrade TypeScript" in docs/guides/quality-and-troubleshooting.md.
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
+      # Update these packages together by hand. The browser engine must match the CLI exactly.
       - dependency-name: oxfmt
         update-types:
           - version-update:semver-major

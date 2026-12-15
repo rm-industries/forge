@@ -73,7 +73,7 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
   await writeFile(manifestPath, `${JSON.stringify(manifest, undefined, 2)}\n`);
 
   await edit('.github/dependabot.yml', [
-    [/^    # Update these packages together[^\n]*\n[\s\S]*?(?=^    schedule:)/mu],
+    [/^      # Update these packages together[^\n]*\n[\s\S]*?(?=^    schedule:)/mu],
     ["        exclude-patterns:\n          - '@sveltia/cms'\n"],
   ]);
   await edit('astro.config.ts', [

@@ -1,3 +1,4 @@
+import { usesGithubActions } from './github-setup.ts';
 import type { GeneratorOptions } from './options';
 
 export const dependabotLabelGuidePlaceholder =
@@ -10,12 +11,11 @@ const dependabotLabels = [
   { name: 'github-actions', color: '2088ff', description: 'Pull requests that update GitHub Actions dependencies' },
 ] as const;
 
-export const usesGithubLabels = (providers: GeneratorOptions['ciProviders']) =>
-  (providers ?? ['github']).includes('github');
+export const dependabotLabelReminder = 'Create missing Dependabot labels: see "Dependabot labels" in README.md.';
 
 /** README section for initializing missing Dependabot labels; empty when GitHub is not used. */
 export function createDependabotLabelGuide(providers: GeneratorOptions['ciProviders']): string {
-  if (!usesGithubLabels(providers)) return '';
+  if (!usesGithubActions(providers)) return '';
   return [
     '## Dependabot labels',
     '',

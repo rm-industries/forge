@@ -1,7 +1,8 @@
 import { isAbsolute, relative } from 'node:path';
 
 import { productionDeployment } from './ci/deployment.ts';
-import { usesGithubLabels } from './dependabot-labels.ts';
+import { dependabotLabelReminder } from './dependabot-labels.ts';
+import { dependencyGraphReminder, usesGithubActions } from './github-setup.ts';
 import type { GeneratorOptions } from './options';
 
 const unquotedShellPathPattern = /^[\w./@-]+$/u;
@@ -41,9 +42,6 @@ export const formatCompletion = (options: GeneratorOptions, context: CompletionC
     ...(destination === '.' ? [] : [`cd ${commandPath(destination)}`]),
     ...(options.install ? [] : ['npm install # creates your lockfile; use npm ci for later installs']),
     'npm run dev',
-    ...(usesGithubLabels(options.ciProviders)
-      ? ['Create missing Dependabot labels: see "Dependabot labels" in README.md']
-      : []),
   ];
 
   const production = productionDeployment(options.deployments ?? []);
@@ -54,8 +52,11 @@ export const formatCompletion = (options: GeneratorOptions, context: CompletionC
     for (const deployment of options.deployments ?? [])
       if (deployment !== production && deployment.cms)
         deploymentReport += `\n  Warning: ${deployment.name} CMS writes to the configured branch, which may be production.`;
+  const githubSetup = usesGithubActions(options.ciProviders)
+    ? `${decorate.bold('GitHub setup')}\n  ${dependencyGraphReminder}\n  See the README deployment setup for eligibility and troubleshooting.\n  ${dependabotLabelReminder}\n\n`
+    : '';
   const skipped = context.skippedConfiguration?.length
     ? `\n${decorate.bold('Preserved existing configuration')}\n${context.skippedConfiguration.map((path) => `  ${path}`).join('\n')}\n`
     : '';
-  return `${decorate.green('✓')} Created ${options.siteName} in ${destination}\n\n${decorate.bold('Setup')}\n  Dependencies: ${options.install ? 'installed' : 'skipped'}\n  Git repository: ${options.git ? 'initialized' : 'skipped'}${deploymentReport}\n\n${skipped}${decorate.bold('Next steps')}\n${commands.map((command) => `  ${command}`).join('\n')}\n`;
+  return `${decorate.green('✓')} Created ${options.siteName} in ${destination}\n\n${decorate.bold('Setup')}\n  Dependencies: ${options.install ? 'installed' : 'skipped'}\n  Git repository: ${options.git ? 'initialized' : 'skipped'}${deploymentReport}\n\n${skipped}${githubSetup}${decorate.bold('Next steps')}\n${commands.map((command) => `  ${command}`).join('\n')}\n`;
 };
