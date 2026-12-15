@@ -20,11 +20,16 @@ export const resolveConfiguredSite = (siteDefinition: unknown, baseDefinition: u
   }
 };
 
-export const createPreviewTarget = (site: URL, portInput = '4321') => {
+export const parsePreviewPort = (portInput = '4321') => {
   const port = Number(portInput);
   if (!Number.isInteger(port) || port < 1 || port > 65535 || String(port) !== portInput) {
     throw new Error('PLAYWRIGHT_PORT must be an integer between 1 and 65535.');
   }
+  return port;
+};
+
+export const createPreviewTarget = (site: URL, portInput?: string) => {
+  const port = parsePreviewPort(portInput);
   const origin = new URL(`http://127.0.0.1:${port}`).origin;
   const base = new URL(site.pathname, origin);
   const resolveUrl = (path: string) => new URL(path.replace(/^\//u, ''), base).href;

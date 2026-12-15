@@ -41,7 +41,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run preview -- --ignore-lock --host 127.0.0.1 --port ${previewPort}`,
+    // Fails instead of switching ports; see scripts/preview-server.ts.
+    command: 'node scripts/preview-server.ts',
+    env: { PLAYWRIGHT_PORT: String(previewPort) },
     url: resolvePreviewUrl('/'),
     reuseExistingServer: false,
   },

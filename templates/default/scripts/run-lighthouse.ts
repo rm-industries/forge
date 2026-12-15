@@ -6,10 +6,13 @@ import { pathToFileURL } from 'node:url';
 
 import { getViteConfig } from 'astro/config';
 
-import { resolveConfiguredSite } from '../tests/support/preview-url.ts';
+import { createPreviewTarget, resolveConfiguredSite } from '../tests/support/preview-url.ts';
 
-const previewOrigin = 'http://127.0.0.1:4321';
-export const getLighthouseUrls = (siteUrl: string, origin = previewOrigin, buildDirectory = 'dist'): string[] => {
+export const getLighthouseUrls = (
+  siteUrl: string,
+  origin = createPreviewTarget(new URL(siteUrl)).origin,
+  buildDirectory = 'dist',
+): string[] => {
   const base = new URL(`${new URL(siteUrl).pathname.replace(/\/+$/, '')}/`, origin);
 
   const builtPaths = readdirSync(buildDirectory, { recursive: true })
@@ -29,10 +32,12 @@ export const runLighthouse = async (): Promise<void> => {
   process.env.NODE_ENV = 'production';
   const { define } = await getViteConfig({})({ command: 'serve', mode: 'production' });
   const configuredSite = resolveConfiguredSite(define?.['import.meta.env.SITE'], define?.['import.meta.env.BASE_URL']);
+  // Share Playwright's port setting; the Lighthouse CI config starts scripts/preview-server.ts on it.
+  const { origin, port } = createPreviewTarget(configuredSite, process.env.PLAYWRIGHT_PORT);
   const lighthouseCli = createRequire(import.meta.url).resolve('@lhci/cli/src/cli.js');
-  const urlArguments = getLighthouseUrls(configuredSite.href).map((url) => `--collect.url=${url}`);
+  const urlArguments = getLighthouseUrls(configuredSite.href, origin).map((url) => `--collect.url=${url}`);
   const result = spawnSync(process.execPath, [lighthouseCli, 'autorun', ...urlArguments], {
-    env: { ...process.env, ASTRO_PREVIEW_BACKGROUND: '0' },
+    env: { ...process.env, PLAYWRIGHT_PORT: String(port) },
     stdio: 'inherit',
   });
 

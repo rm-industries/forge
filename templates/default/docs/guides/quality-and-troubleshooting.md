@@ -68,6 +68,14 @@ Rerun `npm run test:e2e`. Screenshots and traces are written to
 `test-results/`; the HTML report is written to `playwright-report/`. Both are
 generated and ignored. CI retains them for failed runs.
 
+### A preview port is busy
+
+Browser and Lighthouse checks start their own preview at port 4321 and fail
+when another process holds that port. They do not reuse, stop, or replace that
+process. Stop it, or rerun the check with a free port such as
+`PLAYWRIGHT_PORT=5432 npm run test:e2e`. The same setting applies to
+`npm run lighthouse:ci`. Give parallel worktrees different ports.
+
 ### Lighthouse fails
 
 Run `npm run lighthouse:ci` and inspect `.lighthouseci/`. Confirm the test used

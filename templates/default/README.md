@@ -511,16 +511,33 @@ deployment and post-deployment smoke tests remain the publishing path.
 
 ## Isolated browser previews
 
-Build the site before running browser checks. Playwright asks Astro for the
-production deployment settings and owns a foreground preview server at
-`http://127.0.0.1:4321`, including the configured mount path. It does not reuse,
-stop, or replace a developer preview session. Choose another free local port
-when needed:
+Build the site before running browser checks. Playwright and Lighthouse ask
+Astro for the production deployment settings and each start their own
+foreground preview server at `http://127.0.0.1:4321`, including the configured
+mount path. Both read the same `PLAYWRIGHT_PORT` setting to choose another
+local port:
 
 ```sh
 PLAYWRIGHT_PORT=5432 npm run test:e2e
+PLAYWRIGHT_PORT=5432 npm run lighthouse:ci
 ```
 
-The port must be an integer from 1 through 65535. Remote deployment smoke checks
+The port must be an integer from 1 through 65535; other values stop the check
+before a server starts. A check never reuses, stops, or replaces a server that
+already holds its port, and it never switches to another port. Instead, it
+fails and names the busy port. Stop the other server, such as a forgotten
+`npm run preview`, or rerun the check with a free `PLAYWRIGHT_PORT`. Each check
+releases its port when it finishes, whether it passes or fails.
+
+To run checks in parallel, for example in separate Git worktrees, give each
+worktree its own port. Run Playwright and Lighthouse in the same worktree one
+after the other, or give them different ports:
+
+```sh
+PLAYWRIGHT_PORT=4400 npm run test:e2e   # first worktree
+PLAYWRIGHT_PORT=4500 npm run test:e2e   # second worktree
+```
+
+Remote deployment smoke checks
 continue to use `DEPLOYMENT_URL` with HTTPS; they neither start a local preview
 nor rebuild the deployed artifact.

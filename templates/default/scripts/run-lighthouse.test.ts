@@ -54,4 +54,10 @@ describe('getLighthouseUrls', () => {
     expect(urls).toContain('http://127.0.0.1:4321/example-project/');
     for (const url of urls) expect(url).toMatch(/^http:\/\/127\.0\.0\.1:4321\/example-project\//u);
   });
+
+  it('audits the selected preview port below the configured base path', () => {
+    const urls = getLighthouseUrls('https://example.github.io/example-project', 'http://127.0.0.1:5432', output);
+    expect(urls[0]).toBe('http://127.0.0.1:5432/example-project/');
+    for (const url of urls) expect(url).toMatch(/^http:\/\/127\.0\.0\.1:5432\/example-project\//u);
+  });
 });

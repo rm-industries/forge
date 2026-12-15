@@ -39,7 +39,11 @@ accessibility, and Lighthouse checks as well.
 
 Run `npm run build` and `npm run preview` to inspect production output locally.
 For a site mounted at a subpath, open that subpath on the preview server.
-Use `PLAYWRIGHT_PORT` to select a free port if the default port, 4321, is occupied.
+Browser and Lighthouse checks start their own preview on port 4321. If that
+port is busy, they fail instead of reusing or replacing the other server. Stop
+that server or set `PLAYWRIGHT_PORT` to a free port, such as
+`PLAYWRIGHT_PORT=5432 npm run quality`. Give each worktree its own port to run
+checks in parallel.
 
 <!-- Forge inserts the Dependabot label setup here during bootstrap. -->
 
