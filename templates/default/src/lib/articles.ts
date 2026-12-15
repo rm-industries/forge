@@ -2,11 +2,21 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 
 export type Article = CollectionEntry<'articles'>;
 
-const sortArticles = (entries: readonly Article[]): Article[] =>
-  [...entries].sort((left, right) => right.data.publishedAt.getTime() - left.data.publishedAt.getTime());
+interface ArticleOptions {
+  includeDrafts?: boolean;
+}
 
-export const getArticles = async ({ includeDrafts = false }: { includeDrafts?: boolean } = {}): Promise<Article[]> =>
-  sortArticles(await getCollection('articles', ({ data }) => includeDrafts || !data.draft));
+/** Keeps the articles a build should publish, newest first. Pure, so tests can pass known entries. */
+export const selectArticles = (
+  entries: readonly Article[],
+  { includeDrafts = false }: ArticleOptions = {},
+): Article[] =>
+  entries
+    .filter(({ data }) => includeDrafts || !data.draft)
+    .sort((left, right) => right.data.publishedAt.getTime() - left.data.publishedAt.getTime());
+
+export const getArticles = async (options: ArticleOptions = {}): Promise<Article[]> =>
+  selectArticles(await getCollection('articles'), options);
 
 export const getArticleNeighbors = (id: string, entries: readonly Article[]) => {
   const index = entries.findIndex((entry) => entry.id === id);
