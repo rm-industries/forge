@@ -3,7 +3,13 @@ import { catppuccinPreset } from './theme-setup/catppuccin.ts';
 import { customPreset } from './theme-setup/custom.ts';
 import type { ThemePreset, ThemeSetup } from './theme-setup/shared.ts';
 
-export { editProjectFile, type ColorScheme, type ThemeName, type ThemeSetup } from './theme-setup/shared.ts';
+export {
+  editProjectFile,
+  type ColorScheme,
+  type FixedColorScheme,
+  type ThemeName,
+  type ThemeSetup,
+} from './theme-setup/shared.ts';
 
 export const resolveThemeSetup = (options: Pick<GeneratorOptions, 'theme' | 'colorScheme'>): ThemeSetup => ({
   theme: options.theme ?? 'catppuccin',

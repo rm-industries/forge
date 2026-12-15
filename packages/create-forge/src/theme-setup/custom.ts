@@ -1,10 +1,10 @@
-import { cp, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { cp } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-import { catppuccinDocs, type ThemeDocs } from './catppuccin-docs.ts';
-import { customDocs } from './custom-docs.ts';
-import { type ColorScheme, editProjectFile, type ThemePreset } from './shared.ts';
+import { catppuccinFlavors, catppuccinThemeFile } from './catppuccin-flavors.ts';
+import { customDocs, fixedPalette } from './custom-docs.ts';
+import { otherScheme } from './shared-docs.ts';
+import { editProjectFile, type FixedColorScheme, tailorDocs, type ThemePreset } from './shared.ts';
 
 /**
  * Project files the preset adds or replaces (src/styles/themes.css and the settings source with its test).
@@ -13,25 +13,6 @@ import { type ColorScheme, editProjectFile, type ThemePreset } from './shared.ts
 const presetFiles = fileURLToPath(
   new URL(import.meta.url.endsWith('.ts') ? '../../theme-presets/custom/' : './theme-presets/custom/', import.meta.url),
 );
-
-const catppuccinFlavorFiles = ['latte', 'frappe', 'macchiato', 'mocha'].map(
-  (flavor) => `src/themes/catppuccinTheme.${flavor}.ts`,
-);
-
-/** Replaces each packaged Catppuccin system doc region with the custom text. */
-const tailorDocs = async (projectRoot: string, docs: ThemeDocs) => {
-  const system = catppuccinDocs('system');
-  await editProjectFile(projectRoot, 'docs/guides/themes-and-accessibility.md', [[system.guide, docs.guide]]);
-  await editProjectFile(projectRoot, 'AGENTS.md', [[system.agents, docs.agents]]);
-  await editProjectFile(projectRoot, 'docs/accessibility-checklist.md', [[system.checklist, docs.checklist]]);
-  // The minimal starter's README links to the guide instead of describing themes.
-  if ((await readFile(join(projectRoot, 'README.md'), 'utf8')).includes('\n## Styling and themes\n')) {
-    await editProjectFile(projectRoot, 'README.md', [
-      [system.readme, docs.readme],
-      [system.layoutNote, docs.layoutNote],
-    ]);
-  }
-};
 
 /** The shipped palette blocks in src/styles/themes.css, light first, each followed by a newline. */
 const paletteBlock = (name: string) => `@plugin 'daisyui/theme' \\{\\n  name: '${name}';[\\s\\S]*?\\n\\}\\n`;
@@ -53,9 +34,8 @@ const fixedHeader = (
  * Light-only and dark-only sites keep one of the shipped palettes: the other block and settings entry go, and the
  * kept block is the default without a dark preference, so it applies under either operating-system preference.
  */
-const keepOnePalette = async (projectRoot: string, colorScheme: Exclude<ColorScheme, 'system'>) => {
-  const [kept, removed] =
-    colorScheme === 'light' ? ['neutral-light', 'neutral-dark'] : ['neutral-dark', 'neutral-light'];
+const keepOnePalette = async (projectRoot: string, colorScheme: FixedColorScheme) => {
+  const [kept, removed] = [fixedPalette[colorScheme], fixedPalette[otherScheme[colorScheme]]];
   await editProjectFile(projectRoot, 'src/styles/themes.css', [
     [systemHeader, fixedHeader(kept)],
     // Remove the block with the blank line that separates the two.
@@ -66,8 +46,8 @@ const keepOnePalette = async (projectRoot: string, colorScheme: Exclude<ColorSch
   if (colorScheme === 'dark')
     await editProjectFile(projectRoot, 'src/styles/themes.css', [
       [
-        "name: 'neutral-dark';\n  default: false;\n  prefersdark: true;",
-        "name: 'neutral-dark';\n  default: true;\n  prefersdark: false;",
+        `name: '${kept}';\n  default: false;\n  prefersdark: true;`,
+        `name: '${kept}';\n  default: true;\n  prefersdark: false;`,
       ],
     ]);
   await editProjectFile(projectRoot, 'src/themes/site-theme.ts', [
@@ -76,7 +56,7 @@ const keepOnePalette = async (projectRoot: string, colorScheme: Exclude<ColorSch
 };
 
 export const customPreset: ThemePreset = {
-  exclusions: () => catppuccinFlavorFiles,
+  exclusions: () => catppuccinFlavors.map(catppuccinThemeFile),
   apply: async (projectRoot, colorScheme) => {
     await cp(presetFiles, projectRoot, { recursive: true });
     if (colorScheme !== 'system') await keepOnePalette(projectRoot, colorScheme);

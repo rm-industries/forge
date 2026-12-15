@@ -1,17 +1,8 @@
-import type { ColorScheme } from './shared.ts';
+import { fixedFlavor } from './catppuccin-flavors.ts';
+import { otherScheme, sharedStyling } from './shared-docs.ts';
+import type { ColorScheme, FixedColorScheme, ThemeDocs } from './shared.ts';
 
-/**
- * Theme text a preset writes into a generated project. Each field is a whole region of a shipped file:
- * - guide: docs/guides/themes-and-accessibility.md from `## Choose a theme` up to `## Check theme changes`;
- * - readme: README.md from `## Styling and themes` up to `### Fonts` (default starter only);
- * - layoutNote: the theme paragraph in README.md `## Layout primitives` (default starter only);
- * - agents: the theme sentence in AGENTS.md;
- * - checklist: the theme clause of the contrast item in docs/accessibility-checklist.md.
- * The packaged starters contain the Catppuccin system text, which other setups replace region by region.
- */
-export type ThemeDocs = { guide: string; readme: string; layoutNote: string; agents: string; checklist: string };
-
-const flavorNames = { light: 'Latte', dark: 'Mocha' } as const;
+const flavorNames = { light: 'Latte', dark: 'Mocha' } as const satisfies Record<FixedColorScheme, string>;
 
 const settingsParagraph = (
   plural: boolean,
@@ -21,12 +12,6 @@ const settingsParagraph = (
 sets the browser theme color in \`src/components/theme/ThemeHead.astro\` and the
 web app manifest, and its \`colorScheme\` sets the \`color-scheme\` metadata so
 native controls match the palette.
-`;
-
-const sharedStyling = `Prefer daisyUI component classes in templates. Use Tailwind utilities only for
-layout or behavior that daisyUI does not provide, and keep ordinary CSS in
-\`src/styles/global.css\` or \`src/styles/print.css\`. Do not add component-local CSS
-for patterns that belong to a shared primitive.
 `;
 
 const changeIntro = `Keep theme values in \`src/themes/\` instead of scattering colors through Astro
@@ -61,18 +46,21 @@ color, manifest, and \`color-scheme\` metadata follow \`siteThemes\`.
 ${sharedStyling}
 `;
 
-const fixedGuide = (colorScheme: 'light' | 'dark') => {
-  const kept = colorScheme === 'light' ? 'latte' : 'mocha';
-  const added = colorScheme === 'light' ? 'mocha' : 'latte';
+/** Where the other scheme's flavor goes in `siteThemes`: Latte first, Mocha second. */
+const addedEntry = {
+  light: "add `catppuccinTheme('mocha')` as the second\n   `siteThemes` entry",
+  dark: "add `catppuccinTheme('latte')` as the first\n   `siteThemes` entry, before Mocha,",
+} as const satisfies Record<FixedColorScheme, string>;
+
+const fixedGuide = (colorScheme: FixedColorScheme) => {
+  const kept = fixedFlavor[colorScheme];
+  const added = fixedFlavor[otherScheme[colorScheme]];
   const name = flavorNames[colorScheme];
-  const steps =
-    colorScheme === 'light'
-      ? "add `catppuccinTheme('mocha')` as the second\n   `siteThemes` entry"
-      : "add `catppuccinTheme('latte')` as the first\n   `siteThemes` entry, before Mocha,";
+  const steps = addedEntry[colorScheme];
   return `## Choose a theme
 
 The site is ${colorScheme}-only: it uses the Catppuccin ${name} theme in every operating-system color
-preference and does not follow a ${colorScheme === 'light' ? 'dark' : 'light'} preference. Its \`color-scheme\`
+preference and does not follow a ${otherScheme[colorScheme]} preference. Its \`color-scheme\`
 metadata keeps native controls ${colorScheme} as well.
 
 ${settingsParagraph(false)}
@@ -81,7 +69,7 @@ The registered \`data-theme\` value is \`${kept}\`.
 ## Change colors or add a theme
 
 ${changeIntro}
-To follow the operating-system preference instead, register a ${colorScheme === 'light' ? 'dark' : 'light'} flavor:
+To follow the operating-system preference instead, register a ${otherScheme[colorScheme]} flavor:
 
 1. copy \`src/themes/catppuccinTheme.${kept}.ts\` to
    \`src/themes/catppuccinTheme.${added}.ts\` and change \`'${kept}'\` to \`'${added}'\` in it;
@@ -115,11 +103,11 @@ explains how to change the supported color schemes.
 
 `;
 
-const fixedReadme = (colorScheme: 'light' | 'dark') => `## Styling and themes
+const fixedReadme = (colorScheme: FixedColorScheme) => `## Styling and themes
 
 The template uses Tailwind CSS v4 through its Vite plugin, daisyUI, and the
 Tailwind typography plugin. The site is ${colorScheme}-only: it uses Catppuccin
-${flavorNames[colorScheme]} (\`data-theme="${colorScheme === 'light' ? 'latte' : 'mocha'}"\`) in every operating-system color preference.
+${flavorNames[colorScheme]} (\`data-theme="${fixedFlavor[colorScheme]}"\`) in every operating-system color preference.
 
 Global styles live in \`src/styles/global.css\`; print-safe rules live in
 \`src/styles/print.css\`; and theme configuration lives in \`src/themes/\`. The
@@ -136,7 +124,7 @@ value if a project chooses to persist a visitor preference.
 `;
 
 const fixedLayoutNote = (
-  colorScheme: 'light' | 'dark',
+  colorScheme: FixedColorScheme,
 ) => `The template uses one ${colorScheme} theme in every operating-system preference and
 does not include a theme control, so the experience needs no client-side JavaScript.
 `;

@@ -1,15 +1,19 @@
+import { catppuccinFlavors, catppuccinThemeFile, fixedFlavor } from '../../src/theme-setup/catppuccin-flavors.ts';
+import type { FixedColorScheme, SiteTheme } from '../../src/theme-setup/shared.ts';
 import type { ThemeMatrixEntry } from './types.ts';
 
-const latte = { name: 'latte', colorScheme: 'light', browserColor: '#eff1f5' } as const;
-const mocha = { name: 'mocha', colorScheme: 'dark', browserColor: '#1e1e2e' } as const;
-const themeFile = (flavor: string) => `src/themes/catppuccinTheme.${flavor}.ts`;
+const latte: SiteTheme = { name: 'latte', colorScheme: 'light', browserColor: '#eff1f5' };
+const mocha: SiteTheme = { name: 'mocha', colorScheme: 'dark', browserColor: '#1e1e2e' };
+/** Theme files a fixed site leaves out: every flavor but the kept one. */
+const removedFiles = (colorScheme: FixedColorScheme) =>
+  catppuccinFlavors.filter((flavor) => flavor !== fixedFlavor[colorScheme]).map(catppuccinThemeFile);
 
 export const catppuccinEntries: ThemeMatrixEntry[] = [
   {
     name: 'catppuccin-system',
     args: ['--theme', 'catppuccin', '--color-scheme', 'system'],
     themes: [latte, mocha],
-    dataThemes: ['frappe', 'latte', 'macchiato', 'mocha'],
+    dataThemes: [...catppuccinFlavors],
     docPhrases: {
       'docs/guides/themes-and-accessibility.md': ['Latte is the default\nlight theme and Mocha is the dark theme.'],
     },
@@ -20,7 +24,7 @@ export const catppuccinEntries: ThemeMatrixEntry[] = [
     args: ['--color-scheme', 'light'],
     themes: [latte],
     dataThemes: ['latte'],
-    absentFiles: ['frappe', 'macchiato', 'mocha'].map(themeFile),
+    absentFiles: removedFiles('light'),
     docPhrases: {
       'docs/guides/themes-and-accessibility.md': [
         'The site is light-only',
@@ -35,7 +39,7 @@ export const catppuccinEntries: ThemeMatrixEntry[] = [
     args: ['--theme', 'catppuccin', '--color-scheme', 'dark'],
     themes: [mocha],
     dataThemes: ['mocha'],
-    absentFiles: ['latte', 'frappe', 'macchiato'].map(themeFile),
+    absentFiles: removedFiles('dark'),
     docPhrases: {
       'docs/guides/themes-and-accessibility.md': ['The site is dark-only', 'To follow the operating-system preference'],
       'AGENTS.md': ['The site is dark-only'],

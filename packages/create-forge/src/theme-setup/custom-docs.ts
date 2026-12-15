@@ -1,5 +1,5 @@
-import type { ThemeDocs } from './catppuccin-docs.ts';
-import type { ColorScheme } from './shared.ts';
+import { otherScheme, sharedStyling } from './shared-docs.ts';
+import type { ColorScheme, FixedColorScheme, ThemeDocs } from './shared.ts';
 
 /** Contrast requirements for every palette, and the retained check. */
 const contrast = `Every palette must keep \`--color-base-content\` at a contrast ratio of at least
@@ -10,29 +10,22 @@ keyboard focus outline. \`npm run test:a11y\` checks rendered contrast under bot
 operating-system preferences.
 `;
 
-const sharedStyling = `Prefer daisyUI component classes in templates. Use Tailwind utilities only for
-layout or behavior that daisyUI does not provide, and keep ordinary CSS in
-\`src/styles/global.css\` or \`src/styles/print.css\`. Do not add component-local CSS
-for patterns that belong to a shared primitive.
-`;
+/** The shipped palette of each color scheme, and the one a fixed site keeps. */
+export const fixedPalette = { light: 'neutral-light', dark: 'neutral-dark' } as const satisfies Record<
+  FixedColorScheme,
+  string
+>;
 
-const fixedPalette = { light: 'neutral-light', dark: 'neutral-dark' } as const;
-
-/** Light-only and dark-only guide: replace the one palette, or add the other scheme to follow the OS again. */
-const fixedGuide = (colorScheme: 'light' | 'dark') => {
-  const kept = fixedPalette[colorScheme];
-  const other = colorScheme === 'light' ? 'dark' : 'light';
-  const added = fixedPalette[other];
-  const addSteps =
-    colorScheme === 'light'
-      ? `1. paste a dark theme from the generator after the \`neutral-light\` block in
+/** Steps that add the other scheme's palette so a fixed site follows the operating system again. */
+const addSteps = {
+  light: `1. paste a dark theme from the generator after the \`neutral-light\` block in
    \`src/styles/themes.css\` and set its first lines to \`name: 'neutral-dark';\`,
    \`default: false;\`, \`prefersdark: true;\`, and \`color-scheme: dark;\`;
 2. add \`{ name: 'neutral-dark', colorScheme: 'dark', browserColor: '#000000' }\`
    as the second \`siteThemes\` entry in \`src/themes/site-theme.ts\`, with the hex
    equivalent of the new block's \`--color-base-100\` as its \`browserColor\`; and
-3. run \`npm run format:fix\` and \`npm run test:unit\`.`
-      : `1. paste a light theme from the generator before the \`neutral-dark\` block in
+3. run \`npm run format:fix\` and \`npm run test:unit\`.`,
+  dark: `1. paste a light theme from the generator before the \`neutral-dark\` block in
    \`src/styles/themes.css\` and set its first lines to \`name: 'neutral-light';\`,
    \`default: true;\`, \`prefersdark: false;\`, and \`color-scheme: light;\`;
 2. in the \`neutral-dark\` block, change \`default: true;\` to \`default: false;\` and
@@ -41,7 +34,14 @@ const fixedGuide = (colorScheme: 'light' | 'dark') => {
    as the first \`siteThemes\` entry in \`src/themes/site-theme.ts\`, before
    \`neutral-dark\`, with the hex equivalent of the new block's \`--color-base-100\`
    as its \`browserColor\`; and
-4. run \`npm run format:fix\` and \`npm run test:unit\`.`;
+4. run \`npm run format:fix\` and \`npm run test:unit\`.`,
+} as const satisfies Record<FixedColorScheme, string>;
+
+/** Light-only and dark-only guide: replace the one palette, or add the other scheme to follow the OS again. */
+const fixedGuide = (colorScheme: FixedColorScheme) => {
+  const kept = fixedPalette[colorScheme];
+  const other = otherScheme[colorScheme];
+  const added = fixedPalette[other];
   return `## Choose a theme
 
 The site is ${colorScheme}-only: it uses the \`${kept}\` palette in every operating-system
@@ -80,7 +80,7 @@ New colors need no other TypeScript change. When \`src/themes/site-theme.ts\` an
 To follow the operating-system preference instead, add a ${other} palette named
 \`${added}\`:
 
-${addSteps}
+${addSteps[colorScheme]}
 
 \`npm run test:unit\` reports the hex value to use when the placeholder
 \`browserColor\` does not match. The browser theme color, manifest, and
@@ -164,7 +164,7 @@ JavaScript; a future control can select either documented \`data-theme\` value i
 a project chooses to persist a visitor preference.
 `;
 
-const fixedReadme = (colorScheme: 'light' | 'dark') => `## Styling and themes
+const fixedReadme = (colorScheme: FixedColorScheme) => `## Styling and themes
 
 The template uses Tailwind CSS v4 through its Vite plugin, daisyUI, and the
 Tailwind typography plugin. The site is ${colorScheme}-only: it uses the
@@ -183,7 +183,7 @@ instead.
 `;
 
 const fixedLayoutNote = (
-  colorScheme: 'light' | 'dark',
+  colorScheme: FixedColorScheme,
 ) => `The template uses one ${colorScheme} palette in every operating-system preference and
 does not include a theme control, so the experience needs no client-side JavaScript.
 `;

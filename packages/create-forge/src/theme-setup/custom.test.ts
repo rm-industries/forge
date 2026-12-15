@@ -1,65 +1,27 @@
-// cspell:ignore frapp
-import { cp, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 
-import { copyMinimalTemplate } from '../../scripts/copy-minimal-template.ts';
-import { applyThemeSetup, resolveThemeSetup, themeExclusions } from '../theme-setup';
+import { resolveThemeSetup } from '../theme-setup';
+import { catppuccinRemnant } from './catppuccin-flavors.ts';
 import { customDocs } from './custom-docs.ts';
+import { filesMatching } from './project-files.ts';
+import { starters as starterNames, type Starter, usePackagedStarters } from './test-projects.ts';
 
-const defaults = fileURLToPath(new URL('../../../../templates/default', import.meta.url));
 const palettes = fileURLToPath(new URL('../../theme-presets/custom/src/styles/themes.css', import.meta.url));
-const ignored = new Set([
-  '.astro',
-  '.lighthouseci',
-  'coverage',
-  'dist',
-  'node_modules',
-  'package-lock.json',
-  'playwright-report',
-  'test-results',
-]);
-const catppuccin = /catppuccin|latte|mocha|frapp|macchiato/iu;
-let fixture: string;
-const starters: Record<'default' | 'minimal', string> = { default: '', minimal: '' };
+const { generate } = usePackagedStarters('forge-custom-theme-test');
+const starters: Record<Starter, string> = { default: '', minimal: '' };
 
 beforeAll(async () => {
-  fixture = await mkdtemp(join(tmpdir(), 'forge-custom-theme-test-'));
-  const packaged = join(fixture, 'packaged');
-  await cp(defaults, packaged, { recursive: true, filter: (path) => !ignored.has(basename(path)) });
-  await copyMinimalTemplate(packaged, join(fixture, 'packaged-minimal'));
-  const setup = resolveThemeSetup({ theme: 'custom' });
-  const excluded = new Set(themeExclusions(setup));
-  for (const [starter, source] of [
-    ['default', packaged],
-    ['minimal', join(fixture, 'packaged-minimal')],
-  ] as const) {
-    starters[starter] = join(fixture, starter);
-    // Materialization filters exclusions before copying; mirror that here.
-    await cp(source, starters[starter], {
-      recursive: true,
-      filter: (path) =>
-        !excluded.has(
-          path
-            .slice(source.length + 1)
-            .split('\\')
-            .join('/'),
-        ),
-    });
-    await applyThemeSetup(starters[starter], setup);
-  }
+  for (const starter of starterNames)
+    starters[starter] = await generate(starter, resolveThemeSetup({ theme: 'custom' }));
 });
 
-afterAll(async () => {
-  await rm(fixture, { recursive: true, force: true });
-});
+const read = (starter: Starter, path: string) => readFile(join(starters[starter], path), 'utf8');
 
-const read = (starter: 'default' | 'minimal', path: string) => readFile(join(starters[starter], path), 'utf8');
-
-describe.each(['default', 'minimal'] as const)('custom system setup for the %s starter', (starter) => {
+describe.each(starterNames)('custom system setup for the %s starter', (starter) => {
   test('ships the two neutral palettes as one editable daisyUI CSS file imported by the global styles', async () => {
     const css = await read(starter, 'src/styles/themes.css');
     expect(css).toBe(await readFile(palettes, 'utf8'));
@@ -79,14 +41,7 @@ describe.each(['default', 'minimal'] as const)('custom system setup for the %s s
   });
 
   test('omits every Catppuccin file, dependency, registration, test, and word', async () => {
-    const files = await readdir(starters[starter], { recursive: true, withFileTypes: true });
-    const offending: string[] = [];
-    for (const entry of files.filter((file) => file.isFile())) {
-      const path = join(entry.parentPath, entry.name);
-      if (catppuccin.test(`${path.slice(starters[starter].length)}\n${await readFile(path, 'utf8')}`))
-        offending.push(path.slice(starters[starter].length));
-    }
-    expect(offending).toEqual([]);
+    expect(await filesMatching(starters[starter], catppuccinRemnant)).toEqual([]);
 
     const manifest = JSON.parse(await read(starter, 'package.json')) as { devDependencies: Record<string, string> };
     expect(Object.keys(manifest.devDependencies)).toEqual(expect.arrayContaining(['daisyui', 'tailwindcss']));
@@ -116,27 +71,16 @@ test('describes the custom palettes in the default starter README', async () => 
   expect(readme).toContain('either documented `data-theme` value');
 });
 
-/** Copies a packaged starter without the excluded files, as materialization does, then applies the setup. */
-const generate = async (starter: 'default' | 'minimal', colorScheme: 'light' | 'dark') => {
-  const setup = resolveThemeSetup({ theme: 'custom', colorScheme });
-  const source = join(fixture, starter === 'default' ? 'packaged' : 'packaged-minimal');
-  const excluded = new Set(themeExclusions(setup).map((path) => join(source, path)));
-  const project = await mkdtemp(join(fixture, `${starter}-${colorScheme}-`));
-  await cp(source, project, { recursive: true, filter: (path) => !excluded.has(path) });
-  await applyThemeSetup(project, setup);
-  return project;
-};
-
 const fixedSetups = [
   { colorScheme: 'light', kept: 'neutral-light', removed: 'neutral-dark', browserColor: '#f9fafb' },
   { colorScheme: 'dark', kept: 'neutral-dark', removed: 'neutral-light', browserColor: '#16181c' },
 ] as const;
 
-describe.each(['default', 'minimal'] as const)('custom fixed setups for the %s starter', (starter) => {
+describe.each(starterNames)('custom fixed setups for the %s starter', (starter) => {
   describe.each(fixedSetups)('$colorScheme only', ({ colorScheme, kept, removed, browserColor }) => {
     let project: string;
     beforeAll(async () => {
-      project = await generate(starter, colorScheme);
+      project = await generate(starter, resolveThemeSetup({ theme: 'custom', colorScheme }));
     });
     const text = (path: string) => readFile(join(project, path), 'utf8');
 
@@ -157,14 +101,7 @@ describe.each(['default', 'minimal'] as const)('custom fixed setups for the %s s
     });
 
     test('omits every Catppuccin file, dependency, and word', async () => {
-      const files = await readdir(project, { recursive: true, withFileTypes: true });
-      const offending: string[] = [];
-      for (const entry of files.filter((file) => file.isFile())) {
-        const path = join(entry.parentPath, entry.name);
-        if (catppuccin.test(`${path.slice(project.length)}\n${await readFile(path, 'utf8')}`))
-          offending.push(path.slice(project.length));
-      }
-      expect(offending).toEqual([]);
+      expect(await filesMatching(project, catppuccinRemnant)).toEqual([]);
     });
 
     test('tailors the guide, agent instructions, and checklist to the fixed scheme', async () => {

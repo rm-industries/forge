@@ -1,23 +1,23 @@
-// cspell:ignore frapp
+import { catppuccinFlavors, catppuccinRemnant, catppuccinThemeFile } from '../../src/theme-setup/catppuccin-flavors.ts';
+import { fixedPalette } from '../../src/theme-setup/custom-docs.ts';
+import type { FixedColorScheme, SiteTheme } from '../../src/theme-setup/shared.ts';
 import type { ThemeMatrixEntry } from './types.ts';
 
-const neutralLight = { name: 'neutral-light', colorScheme: 'light', browserColor: '#f9fafb' } as const;
-const neutralDark = { name: 'neutral-dark', colorScheme: 'dark', browserColor: '#16181c' } as const;
+const shippedPalettes = {
+  light: { name: fixedPalette.light, colorScheme: 'light', browserColor: '#f9fafb' },
+  dark: { name: fixedPalette.dark, colorScheme: 'dark', browserColor: '#16181c' },
+} as const satisfies Record<FixedColorScheme, SiteTheme>;
 
 const catppuccinDependencies = ['@catppuccin/daisyui', '@catppuccin/palette'];
-const catppuccin = /catppuccin|latte|mocha|frapp|macchiato/iu;
-
-const catppuccinFiles = ['latte', 'frappe', 'macchiato', 'mocha'].map(
-  (flavor) => `src/themes/catppuccinTheme.${flavor}.ts`,
-);
+const catppuccinFiles = catppuccinFlavors.map(catppuccinThemeFile);
 
 export const customEntries: ThemeMatrixEntry[] = [
   {
     // Selecting the custom palettes alone follows the operating system.
     name: 'custom-system',
     args: ['--theme', 'custom'],
-    themes: [neutralLight, neutralDark],
-    dataThemes: ['neutral-light', 'neutral-dark'],
+    themes: [shippedPalettes.light, shippedPalettes.dark],
+    dataThemes: [fixedPalette.light, fixedPalette.dark],
     absentFiles: catppuccinFiles,
     absentDependencies: catppuccinDependencies,
     docPhrases: {
@@ -28,13 +28,13 @@ export const customEntries: ThemeMatrixEntry[] = [
       ],
       'AGENTS.md': ['[src/styles/themes.css](src/styles/themes.css)'],
     },
-    forbidden: catppuccin,
+    forbidden: catppuccinRemnant,
   },
-  ...(['light', 'dark'] as const).map((colorScheme): ThemeMatrixEntry => ({
+  ...(['light', 'dark'] as const satisfies FixedColorScheme[]).map((colorScheme): ThemeMatrixEntry => ({
     name: `custom-${colorScheme}`,
     args: ['--theme', 'custom', '--color-scheme', colorScheme],
-    themes: [colorScheme === 'light' ? neutralLight : neutralDark],
-    dataThemes: [`neutral-${colorScheme}`],
+    themes: [shippedPalettes[colorScheme]],
+    dataThemes: [fixedPalette[colorScheme]],
     absentFiles: catppuccinFiles,
     absentDependencies: catppuccinDependencies,
     docPhrases: {
@@ -46,6 +46,6 @@ export const customEntries: ThemeMatrixEntry[] = [
       'AGENTS.md': [`The site is ${colorScheme}-only`, '[src/styles/themes.css](src/styles/themes.css)'],
       'docs/accessibility-checklist.md': [`in the ${colorScheme}-only palette.`],
     },
-    forbidden: catppuccin,
+    forbidden: catppuccinRemnant,
   })),
 ];

@@ -1,25 +1,12 @@
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
-import { copyMinimalTemplate } from '../scripts/copy-minimal-template.ts';
-import { applyThemeSetup, editProjectFile, resolveThemeSetup, themeExclusions } from './theme-setup';
+import { editProjectFile, resolveThemeSetup, themeExclusions } from './theme-setup';
+import { starters, usePackagedStarters } from './theme-setup/test-projects.ts';
 
-const defaults = fileURLToPath(new URL('../../../templates/default', import.meta.url));
-const ignored = new Set([
-  '.astro',
-  '.lighthouseci',
-  'coverage',
-  'dist',
-  'node_modules',
-  'playwright-report',
-  'test-results',
-]);
-let fixture: string;
-const starters: Record<'default' | 'minimal', string> = { default: '', minimal: '' };
+const { packaged, generate } = usePackagedStarters('forge-theme-setup-test');
 
 const snapshot = async (root: string) => {
   const files = new Map<string, string>();
@@ -32,18 +19,6 @@ const snapshot = async (root: string) => {
   return files;
 };
 
-beforeAll(async () => {
-  fixture = await mkdtemp(join(tmpdir(), 'forge-theme-setup-test-'));
-  starters.default = join(fixture, 'default');
-  starters.minimal = join(fixture, 'minimal');
-  await cp(defaults, starters.default, { recursive: true, filter: (path) => !ignored.has(basename(path)) });
-  await copyMinimalTemplate(starters.default, starters.minimal);
-});
-
-afterAll(async () => {
-  await rm(fixture, { recursive: true, force: true });
-});
-
 describe('theme setup resolution', () => {
   test('defaults each omitted choice independently to the Catppuccin system setup', () => {
     expect(resolveThemeSetup({})).toEqual({ theme: 'catppuccin', colorScheme: 'system' });
@@ -52,34 +27,31 @@ describe('theme setup resolution', () => {
   });
 });
 
-describe.each(['default', 'minimal'] as const)('Catppuccin system setup for the %s starter', (starter) => {
+describe.each(starters)('Catppuccin system setup for the %s starter', (starter) => {
   test('keeps every packaged file and leaves the project unchanged', async () => {
     const setup = resolveThemeSetup({});
-    const before = await snapshot(starters[starter]);
 
     expect(themeExclusions(setup)).toEqual([]);
-    await applyThemeSetup(starters[starter], setup);
-
-    expect(await snapshot(starters[starter])).toEqual(before);
+    expect(await snapshot(await generate(starter, setup))).toEqual(await snapshot(packaged[starter]));
   });
 });
 
 describe('project file edits', () => {
   test('replaces each fragment in order', async () => {
-    const path = join(fixture, 'edit.md');
+    const path = join(packaged.default, 'edit.md');
     await writeFile(path, 'one two three\n');
 
-    await editProjectFile(fixture, 'edit.md', [['one', 'uno'], [/t(wo)/u, 'dos'], [' three']]);
+    await editProjectFile(packaged.default, 'edit.md', [['one', 'uno'], [/t(wo)/u, 'dos'], [' three']]);
 
     expect(await readFile(path, 'utf8')).toBe('uno dos\n');
   });
 
   test('fails loudly and writes nothing when a fragment is missing', async () => {
-    const path = join(fixture, 'edit-missing.md');
+    const path = join(packaged.default, 'edit-missing.md');
     await writeFile(path, 'one two\n');
 
     await expect(
-      editProjectFile(fixture, 'edit-missing.md', [
+      editProjectFile(packaged.default, 'edit-missing.md', [
         ['one', 'uno'],
         ['four', '4'],
       ]),

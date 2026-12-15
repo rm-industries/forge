@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
 import { access, readdir, readFile, symlink } from 'node:fs/promises';
-import { join, relative, sep } from 'node:path';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 import { validateInternalLinks } from '../../../scripts/validate-documentation.ts';
+import { filesMatching } from '../src/theme-setup/project-files.ts';
 import { catppuccinEntries } from './theme-matrix/catppuccin.ts';
 import { customEntries } from './theme-matrix/custom.ts';
 import type { ThemeMatrixEntry } from './theme-matrix/types.ts';
@@ -19,18 +20,8 @@ const attributePattern = /(content|media)="([^"]*)"/gu;
 const dataThemePattern = /\[data-theme=["']?([\w-]+)["']?\]/gu;
 const defaultThemePattern = /:where\(:root\)[^{]*?\[data-theme=["']?([\w-]+)["']?\]/u;
 const darkPreferenceRule = '@media (prefers-color-scheme:dark){:root:not([data-theme])';
-const ignoredDirectories = new Set(['node_modules', 'dist', '.astro']);
-
-const listFiles = async (root: string): Promise<string[]> =>
-  (await readdir(root, { recursive: true, withFileTypes: true }))
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name))
-    .filter(
-      (path) =>
-        !relative(root, path)
-          .split(sep)
-          .some((segment) => ignoredDirectories.has(segment)),
-    );
+/** Installed dependencies and build output are not part of the generated project's own files. */
+const ignoredDirectories = ['node_modules', 'dist', '.astro'];
 
 const builtCss = async (directory: string) => {
   const assets = join(directory, 'dist', '_astro');
@@ -99,10 +90,8 @@ const assertEntry = async (directory: string, entry: ThemeMatrixEntry) => {
     for (const phrase of phrases) if (!markdown.includes(phrase)) fail(`${path} is missing "${phrase}"`);
   }
   if (entry.forbidden) {
-    for (const file of await listFiles(directory)) {
-      if (entry.forbidden.test(`${relative(directory, file)}\n${await readFile(file, 'utf8')}`))
-        fail(`${relative(directory, file)} matches ${entry.forbidden}`);
-    }
+    const offending = await filesMatching(directory, entry.forbidden, { skipDirectories: ignoredDirectories });
+    if (offending.length) fail(`${offending.join(', ')} match ${entry.forbidden}`);
   }
 };
 
