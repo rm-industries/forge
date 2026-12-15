@@ -70,11 +70,7 @@ test('minimal packaging preserves unrelated configuration and accepts compact SE
       'dependencies' | 'devDependencies',
       Record<string, string>
     >;
-    expect(Object.keys(manifest.dependencies).sort()).toEqual([
-      '@astrojs/sitemap',
-      '@fontsource/fira-sans',
-      'astro',
-    ]);
+    expect(Object.keys(manifest.dependencies).sort()).toEqual(['@astrojs/sitemap', '@fontsource/fira-sans', 'astro']);
     expect(Object.keys(manifest.devDependencies).sort()).toEqual([
       '@astrojs/check',
       '@axe-core/playwright',
