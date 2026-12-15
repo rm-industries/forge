@@ -4,7 +4,12 @@ import {
   installCloudflareTool,
   verifyCloudflareArtifact,
 } from './cloudflare.ts';
-import { deploymentBuildVariables, resolveDeployments, type ResolvedDeployment } from './deployment.ts';
+import {
+  deploymentBuildVariables,
+  productionDeployment,
+  resolveDeployments,
+  type ResolvedDeployment,
+} from './deployment.ts';
 import { githubRenewal, type CiGenerationOptions } from './generation-options.ts';
 import { createGithubExtras } from './github-extra.ts';
 import { planSchema, siteWork, type WorkPlan } from './model.ts';
@@ -22,7 +27,49 @@ const onMain = "github.event_name == 'push' && github.ref == 'refs/heads/main'";
 
 export function createGithubWorkflows(config: CiGenerationOptions, pins: ActionResolver, plan: WorkPlan = siteWork) {
   const deployments = resolveDeployments(config.deployments, config.primary);
-  return renderGithubWorkflows(config, pins, planSchema.parse(plan), deployments, githubRenewal(config, deployments));
+  const workflows = renderGithubWorkflows(
+    config,
+    pins,
+    planSchema.parse(plan),
+    deployments,
+    githubRenewal(config, deployments),
+  );
+  const targets = deployments.filter(({ syncBranch }) => syncBranch).map(({ sourceBranch }) => sourceBranch);
+  if (!targets.length) return workflows;
+  const branch = productionDeployment(deployments)!.sourceBranch;
+  const sync = githubWorkflowSchema.parse({
+    name: `${config.prefix ? `${config.prefix}: ` : ''}Sync production`,
+    on: { push: { branches: [branch.replace(githubBranchFilterSpecialCharacterPattern, '\\$&')] } },
+    permissions: {},
+    concurrency: { group: '${{ github.workflow_ref }}', 'cancel-in-progress': false },
+    jobs: {
+      sync: {
+        if: '${{ !github.event.deleted }}',
+        'runs-on': 'ubuntu-latest',
+        'timeout-minutes': 5,
+        permissions: { contents: 'read', 'pull-requests': 'write' },
+        strategy: { 'fail-fast': false, matrix: { target: targets } },
+        steps: [
+          {
+            name: 'Open a sync pull request if needed',
+            env: { GH_TOKEN: '${{ github.token }}', TARGET: '${{ matrix.target }}' },
+            shell: 'bash',
+            run: `repo="repos/$GITHUB_REPOSITORY"
+refs=$(jq -nr '($ENV.TARGET | @uri) + "..." + ($ENV.GITHUB_REF_NAME | @uri)')
+ahead=$(gh api "$repo/compare/$refs" --jq '.ahead_by')
+if [[ "$ahead" == 0 ]]; then exit 0; fi
+
+# An open pull request already tracks new commits on its head branch.
+open=$(gh api "$repo/pulls" --method GET -f state=open -f base="$TARGET" -f head="$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq 'length')
+if [[ "$open" != 0 ]]; then exit 0; fi
+
+gh api "$repo/pulls" --method POST -f base="$TARGET" -f head="$GITHUB_REF_NAME" -f title="Sync $GITHUB_REF_NAME into $TARGET" --jq '.html_url'`,
+          },
+        ],
+      },
+    },
+  });
+  return { ...workflows, sync };
 }
 
 function renderGithubWorkflows(

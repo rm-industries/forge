@@ -67,3 +67,48 @@ test('keeps staging flags as strings in both providers’ generated YAML', async
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('writes a push-only sync workflow for opted-in destinations', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'forge-ci-sync-'));
+  try {
+    const files = await writeCi(
+      {
+        ...config,
+        deployments: [
+          {
+            name: 'preview',
+            sourceBranch: 'main',
+            target: 'cloudflare-pages',
+            project: 'preview',
+            url: 'https://preview.example.org',
+          },
+          { name: 'production', sourceBranch: '!release/v+1', target: 'github-pages', url: 'https://example.org' },
+          {
+            name: 'staging',
+            sourceBranch: "dev/it's#1",
+            target: 'cloudflare-pages',
+            project: 'stage',
+            url: 'https://stage.example.org',
+            syncBranch: true,
+          },
+        ],
+      },
+      root,
+      (action) => ({ ref: `${action}@${'a'.repeat(40)}` }),
+    );
+    const workflow = parse(files['.github/workflows/site-sync.yml']!);
+    expect(workflow.on).toEqual({ push: { branches: ['\\!release/v\\+1'] } });
+    expect(workflow.permissions).toEqual({});
+    const job = workflow.jobs.sync;
+    expect(job.permissions).toEqual({ contents: 'read', 'pull-requests': 'write' });
+    expect(job.strategy.matrix.target).toEqual(["dev/it's#1"]);
+    expect(job.steps).toHaveLength(1);
+    expect(job.steps[0].env).toEqual({ GH_TOKEN: '${{ github.token }}', TARGET: '${{ matrix.target }}' });
+    expect(job.steps[0].run).toContain('ahead_by');
+    expect(job.steps[0].run).toContain('state=open');
+    expect(job.steps[0].run).toContain('head="$GITHUB_REF_NAME"');
+    expect(job.steps[0].run).toContain('base="$TARGET"');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
