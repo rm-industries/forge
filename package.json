@@ -51,7 +51,8 @@
     "test:frontmatter:cms": "npm run build --workspace @rm-industries/content-model && npm run build --workspace @rm-industries/markdownlint-frontmatter && node scripts/verify-frontmatter-cms.ts",
     "test:contracts": "vitest run --config scripts/vitest.config.ts --exclude scripts/verify-frontmatter-model.test.ts",
     "test:integration": "vitest run --config scripts/vitest.config.ts scripts/verify-frontmatter-model.test.ts",
-    "test:template:customization": "node scripts/test-template.ts customization"
+    "test:template:customization": "node scripts/test-template.ts customization",
+    "test:template:previews": "node scripts/test-template.ts previews"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

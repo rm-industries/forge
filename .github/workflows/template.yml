@@ -300,3 +300,19 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Exercise edited template
         run: npm run test:template:customization
+  previews:
+    name: Template preview isolation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-project
+        with:
+          node-version: 26.x
+          working-directory: .
+          cache-dependency-path: package-lock.json
+      - name: Run parallel previews on separate ports
+        run: npm run test:template:previews

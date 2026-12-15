@@ -150,3 +150,7 @@ template-customization:
   extends: .template
   script:
     - npm run test:template:customization
+template-previews:
+  extends: .template
+  script:
+    - npm run test:template:previews

@@ -117,6 +117,7 @@ npm install --prefix templates/default
 npm run quality
 npm run verify:template
 npm run test:template:customization
+npm run test:template:previews
 npm run verify:package --workspace @rm-industries/create-forge
 npm run test:generator:e2e
 npm run website:quality
