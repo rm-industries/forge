@@ -5,15 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'astro/zod';
 import { parse, serialize } from 'parse5';
 
-const requiredOutputPaths = [
-  '404.html',
-  'admin/index.html',
-  'index.html',
-  'robots.txt',
-  'rss.xml',
-  'site.webmanifest',
-  'sitemap-index.xml',
-] as const;
+import { deployment } from './deployment.ts';
+
+const requiredOutputPaths = ['404.html', 'index.html', 'robots.txt', 'rss.xml', 'site.webmanifest'] as const;
 
 const forbiddenOutputPatterns = [/__FORGE_[A-Z0-9_]+__/u, /FORGE_[A-Z0-9_]+_PLACEHOLDER/u] as const;
 
@@ -108,7 +102,8 @@ const validateGraph = (data: unknown, canonical: string | undefined, isArticle: 
   }
 };
 
-const validateStructuredData = (html: string, path: string) => {
+const validatePage = (html: string, path: string, indexable: boolean) => {
+  let restricted = false;
   let isArticle = false;
   let canonical: string | undefined;
   const scripts: string[] = [];
@@ -118,11 +113,20 @@ const validateStructuredData = (html: string, path: string) => {
     nodes.push(...node.childNodes);
     if (!['meta', 'link', 'script'].includes(node.tagName)) continue;
     const attrs = Object.fromEntries(node.attrs.map(({ name, value }) => [name, value]));
-    if (node.tagName === 'meta' && attrs.name?.toLowerCase() === 'robots' && /\b(noindex|none)\b/iu.test(attrs.content))
-      return;
+    if (node.tagName === 'meta' && attrs.name?.toLowerCase() === 'robots') {
+      if (indexable && /\b(noindex|none)\b/iu.test(attrs.content)) return;
+      if (/^noindex,\s*nofollow$/iu.test(attrs.content)) restricted = true;
+    }
+    if (!indexable && node.tagName === 'link' && /\bsitemap\b/iu.test(attrs.rel))
+      throw new Error(`${path}: unexpected sitemap link`);
     if (node.tagName === 'meta' && attrs.property === 'og:type' && attrs.content === 'article') isArticle = true;
     if (node.tagName === 'link' && attrs.rel === 'canonical') canonical = attrs.href;
     if (node.tagName === 'script' && attrs.type?.toLowerCase() === 'application/ld+json') scripts.push(serialize(node));
+  }
+  if (!indexable) {
+    if (!restricted) throw new Error(`${path}: expected noindex, nofollow`);
+    if (scripts.length) throw new Error(`${path}: unexpected JSON-LD`);
+    return;
   }
   if (scripts.length !== 1) throw new Error(`${path}: exactly one JSON-LD block is required`);
   try {
@@ -139,21 +143,31 @@ export const validateBuild = async (outputDirectory: string) => {
   }
 
   const files = await listFiles(output);
-  const missingPaths = requiredOutputPaths.filter((path) => !files.includes(path));
+  const { cms, indexable } = deployment();
+  const required: string[] = [...requiredOutputPaths];
+  if (cms) required.push('admin/index.html');
+  if (indexable) required.push('sitemap-index.xml');
+  const missingPaths = required.filter((path) => !files.includes(path));
   if (missingPaths.length > 0) {
     throw new Error(`Build output is missing required paths:\n${missingPaths.join('\n')}`);
   }
 
   for (const path of files) {
-    const content = await readFile(join(output, path), 'utf8').catch(() => undefined);
-    if (content === undefined || content.includes('\0')) continue;
+    if (!cms && (path.startsWith('admin/') || path === 'admin.html')) throw new Error(`${path}: unexpected CMS output`);
+    if (!indexable && /(?:^|\/)sitemap[^/]*\.xml(?:\.gz)?$/iu.test(path))
+      throw new Error(`${path}: unexpected sitemap`);
+    const content = await readFile(join(output, path), 'utf8');
+    if (!indexable && path === 'robots.txt' && content.trim() !== 'User-agent: *\nDisallow: /')
+      throw new Error('robots.txt: expected a blanket crawl prohibition');
+    if (!cms && path.endsWith('.js') && /sveltia|admin\/formatter/iu.test(content))
+      throw new Error(`${path}: unexpected CMS script`);
 
     for (const pattern of forbiddenOutputPatterns) {
       const match = content.match(pattern);
       if (match) throw new Error(`Build output contains forbidden text in ${path}: ${match[0]}`);
     }
-    if (path.endsWith('.html') && path !== '404.html' && !path.startsWith('admin/'))
-      validateStructuredData(content, path);
+    if (path.endsWith('.html') && (!indexable || (path !== '404.html' && !path.startsWith('admin/'))))
+      validatePage(content, path, indexable);
   }
 };
 
@@ -162,5 +176,5 @@ const isEntryPoint = process.argv[1] && resolve(process.argv[1]) === fileURLToPa
 if (isEntryPoint) {
   const projectDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   await validateBuild(join(projectDirectory, 'dist'));
-  console.log(`Validated ${requiredOutputPaths.length} required build outputs and scanned generated text.`);
+  console.log(`Validated required build outputs and scanned generated text.`);
 }
