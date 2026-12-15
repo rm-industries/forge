@@ -23,11 +23,8 @@ export type ThemeSiteContext = { npm: typeof npm; expectPass: typeof expectPass;
 
 // Keep one entry per line so presets can add sites independently.
 const sites: ThemeSite[] = [
-  {
-    name: 'catppuccin-system-minimal',
-    starter: 'minimal',
-    args: ['--theme', 'catppuccin', '--color-scheme', 'system'],
-  },
+  { name: 'catppuccin-light-minimal', starter: 'minimal', args: ['--color-scheme', 'light'] },
+  { name: 'catppuccin-dark-default', starter: 'default', args: ['--theme', 'catppuccin', '--color-scheme', 'dark'] },
 ];
 
 const packageDirectory = resolve(import.meta.dirname, '..');

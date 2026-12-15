@@ -174,8 +174,8 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
   ]);
   await edit('docs/guides/themes-and-accessibility.md', [
     [
-      'After changing a theme, inspect text, links, controls, focus indicators, code,\ncards, and article typography in both color schemes. Then run:',
-      'After changing a theme, inspect text, links, controls, and focus indicators\nin both color schemes. Then run the checks below.',
+      'After changing a theme, inspect text, links, controls, focus indicators, code,\ncards, and article typography under light and dark operating-system\npreferences. Then run:',
+      'After changing a theme, inspect text, links, controls, and focus indicators\nunder light and dark operating-system preferences. Then run:',
     ],
     [
       /Fira Sans and Fira Code[\s\S]*?Run `npm run build`/u,

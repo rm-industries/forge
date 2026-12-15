@@ -132,7 +132,7 @@ export const assertThemeFlagErrors = async (executable: string, fixtureDirectory
 
 /**
  * Generates every theme setup for one starter without installing (reusing an installed site's dependencies),
- * builds it and runs its Markdown, spelling, unused-dependency and internal-link checks.
+ * checks its formatting, builds it and runs its Markdown, spelling, unused-dependency and internal-link checks.
  */
 export const assertThemeMatrix = async (
   executable: string,
@@ -152,7 +152,7 @@ export const assertThemeMatrix = async (
       ...entry.args,
     ]);
     await symlink(join(installed, 'node_modules'), join(directory, 'node_modules'), 'junction');
-    for (const script of ['build', 'lint:markdown', 'spellcheck', 'audit:unused']) {
+    for (const script of ['format', 'build', 'lint:markdown', 'spellcheck', 'audit:unused']) {
       await run('npm', directory, ['run', script]);
     }
     const linkProblems = await validateInternalLinks(directory);

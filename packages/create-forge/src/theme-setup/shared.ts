@@ -33,7 +33,11 @@ export const editProjectFile = async (
   const file = join(projectRoot, path);
   let source = await readFile(file, 'utf8');
   for (const [fragment, replacement = ''] of edits) {
-    const updated = source.replace(fragment, replacement);
+    // String fragments insert the replacement literally; regular expressions may use `$n` groups.
+    const updated =
+      typeof fragment === 'string'
+        ? source.replace(fragment, () => replacement)
+        : source.replace(fragment, replacement);
     if (updated === source) throw new Error(`Theme setup cannot customize ${path}: ${fragment}`);
     source = updated;
   }

@@ -1,16 +1,22 @@
 # Themes and accessibility
 
-Forge starts with four Catppuccin themes, bundled fonts, semantic layout
+Forge starts with accessible daisyUI themes, bundled fonts, semantic layout
 components, keyboard navigation, reduced-motion behavior, and automated
 accessibility checks. Customization must preserve those user-facing guarantees.
 
 ## Choose a theme
 
 The site follows the operating-system color preference: Latte is the default
-light theme and Mocha is the dark theme. Theme definitions live in
-`src/themes/`, and `src/components/theme/ThemeHead.astro` initializes them.
+light theme and Mocha is the dark theme. The switch happens in CSS, so it needs
+no client-side JavaScript and follows preference changes immediately.
 
-The available `data-theme` values are `latte`, `frappe`, `macchiato`, and
+`src/themes/site-theme.ts` lists the supported themes in `siteThemes`: the
+default theme first and the dark preference second. Each entry's `browserColor`
+sets the browser theme color in `src/components/theme/ThemeHead.astro` and the
+web app manifest, and its `colorScheme` sets the `color-scheme` metadata so
+native controls match the palette.
+
+The registered `data-theme` values are `latte`, `frappe`, `macchiato`, and
 `mocha`. If a project adds a theme control, apply one of those values to the
 document element, persist only a validated value, and retain an operating-system
 fallback. Test the control with JavaScript disabled so content and navigation
@@ -19,22 +25,37 @@ remain usable.
 ## Change colors or add a theme
 
 Keep theme values in `src/themes/` instead of scattering colors through Astro
-components. Update `src/themes/site-theme.test.ts` whenever the registered theme
-set or light/dark defaults change.
+components. Each Catppuccin flavor has a `src/themes/catppuccinTheme.<flavor>.ts`
+file, registered by an `@plugin` line in `src/styles/global.css`, and every
+registered flavor is listed in `selectableThemes`. `src/themes/site-theme.test.ts`
+checks that the settings, the registrations, and the browser colors agree.
+
+To support only the light color scheme, make `catppuccinTheme('latte')` the
+only `siteThemes` entry, then delete the other flavors' theme files, their
+`@plugin` lines, and their `selectableThemes` values. For dark only, keep
+`catppuccinTheme('mocha')` instead and remove the others. The browser theme
+color, manifest, and `color-scheme` metadata follow `siteThemes`.
 
 Prefer DaisyUI component classes in templates. Use Tailwind utilities only for
 layout or behavior that DaisyUI does not provide, and keep ordinary CSS in
 `src/styles/global.css` or `src/styles/print.css`. Do not add component-local CSS
 for patterns that belong to a shared primitive.
 
+## Check theme changes
+
 After changing a theme, inspect text, links, controls, focus indicators, code,
-cards, and article typography in both color schemes. Then run:
+cards, and article typography under light and dark operating-system
+preferences. Then run:
 
 ```sh
 npm run lint:css
 npm run test:e2e
 npm run lighthouse:ci
 ```
+
+`tests/theme.spec.ts` checks the rendered palette, the `color-scheme`, and the
+browser theme color for each operating-system preference, also with JavaScript
+disabled.
 
 ## Replace fonts
 
