@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { format } from 'oxfmt';
 import { expect, test } from 'vitest';
+import { parse } from 'yaml';
 
 import { generationOptionsSchema } from './generation-options.ts';
 import { writeCi } from './write.ts';
@@ -42,6 +43,26 @@ test('writes validated consumer YAML from ephemeral options and immutable pins',
       throw new Error('GitLab does not need action pins');
     });
     expect(Object.keys(gitlab)).toEqual(['.gitlab/ci/site.yml']);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('keeps staging flags as strings in both providers’ generated YAML', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'forge-ci-deploy-'));
+  try {
+    for (const primary of ['github', 'gitlab'] as const) {
+      const files = await writeCi(
+        { ...config, primary, deployments: [{ name: 'staging', sourceBranch: 'dev', target: `${primary}-pages` }] },
+        root,
+        (action) => ({ ref: `${action}@${'a'.repeat(40)}` }),
+      );
+      const variables =
+        primary === 'github'
+          ? parse(files['.github/workflows/site-project.yml']!).jobs['package-staging'].env
+          : parse(files['.gitlab/ci/site.yml']!)['package-staging'].variables;
+      expect(variables).toEqual({ FORGE_INDEXABLE: 'false', FORGE_CMS: 'false' });
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }
