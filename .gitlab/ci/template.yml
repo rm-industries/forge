@@ -9,6 +9,8 @@
         - scripts/verify-template*.ts
         - scripts/verify-consumer-lock.ts
         - scripts/test-template.test.ts
+        - scripts/test-collection-validation.ts
+        - fixtures/collection-validation/**/*
         - .github/workflows/template.yml
         - package.json
         - package-lock.json
@@ -150,6 +152,10 @@ template-customization:
   extends: .template
   script:
     - npm run test:template:customization
+template-collections:
+  extends: .template
+  script:
+    - npm run test:template:collections
 template-previews:
   extends: .template
   script:
