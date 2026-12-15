@@ -192,8 +192,10 @@ describe('shared work and provider rendering', () => {
     const action = review.steps.find(
       (step) => 'uses' in step && step.uses.startsWith('actions/dependency-review-action@'),
     );
-    expect(action).toMatchObject({ with: { 'fail-on-severity': 'high' } });
+    // `high` fails on high and critical findings; no warn-only mode or allow list softens it.
+    expect(action).toHaveProperty('with', { 'fail-on-severity': 'high' });
     expect(action).not.toHaveProperty('continue-on-error');
+    expect(review).not.toHaveProperty('continue-on-error');
   });
   test('bounds smoke tests and rejects a missing deployment URL before running them', () => {
     const smoke = createGithubWorkflows(config, pins).project.jobs['smoke-deployed']!;
