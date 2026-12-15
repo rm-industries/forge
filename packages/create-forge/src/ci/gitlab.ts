@@ -10,6 +10,7 @@ import { resolveDeployments } from './deployment.ts';
 import { shellQuote, type CiGenerationOptions } from './generation-options.ts';
 import { planSchema, siteWork, type WorkPlan } from './model.ts';
 import { gitlabJobSchema, gitlabPipelineSchema, type GitlabJob } from './schema.ts';
+import { smokeEnvironment } from './smoke.ts';
 
 export function createGitlabPipeline(
   config: CiGenerationOptions,
@@ -226,6 +227,12 @@ export function createGitlabPipeline(
         reports: { junit: `${config.directory}/test-results/smoke.xml` },
       },
     });
+  }
+  const smoke = jobs['smoke-deployed'];
+  if (smoke && deployment?.smokeHeaders && Object.keys(deployment.smokeHeaders).length) {
+    smoke.environment = { name: deployment.name, action: 'verify' };
+    smoke.variables = { ...smoke.variables, ...smokeEnvironment(deployment.smokeHeaders, 'gitlab') };
+    delete smoke.artifacts;
   }
   return gitlabPipelineSchema.parse({
     workflow: {

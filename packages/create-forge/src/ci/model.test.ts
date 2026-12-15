@@ -604,3 +604,49 @@ test('omits renewal from fixed, secondary and staging-only deployment workflows'
     expect(project.on.schedule).toEqual([{ cron: '43 6 * * 2' }]);
   }
 });
+
+test('limits smoke secrets to the protected deployment and omits failure evidence', () => {
+  const selected = generationOptionsSchema.parse({
+    ...config,
+    deployments: [
+      {
+        name: 'production',
+        sourceBranch: 'main',
+        target: 'cloudflare-pages',
+        project: 'site',
+        url: 'https://example.com',
+      },
+      {
+        name: 'staging',
+        sourceBranch: 'dev',
+        target: 'cloudflare-pages',
+        project: 'preview',
+        url: 'https://preview.example.com',
+        smokeHeaders: { 'CF-Access-Client-Id': 'ACCESS_ID', 'CF-Access-Client-Secret': 'ACCESS_SECRET' },
+      },
+    ],
+  });
+  const github = createGithubWorkflows(selected, pins).project;
+  const gitlab = createGitlabPipeline({ ...selected, primary: 'gitlab' });
+  const smoke = github.jobs['smoke-staging']!;
+  expect(smoke.environment?.name).toBe('staging');
+  expect(smoke.steps.find((step) => step.env?.DEPLOYMENT_URL)?.env).toMatchObject({
+    FORGE_SMOKE_HEADERS: 'CF-Access-Client-Id,CF-Access-Client-Secret',
+    FORGE_SMOKE_SECRET_0: '${{ secrets.ACCESS_ID }}',
+    FORGE_SMOKE_SECRET_1: '${{ secrets.ACCESS_SECRET }}',
+  });
+  expect(JSON.stringify(smoke.steps)).not.toContain('upload-artifact');
+  expect(gitlab['smoke-staging']).toMatchObject({
+    environment: { name: 'staging', action: 'verify' },
+    variables: {
+      FORGE_SMOKE_HEADERS: 'CF-Access-Client-Id,CF-Access-Client-Secret',
+      FORGE_SMOKE_SECRET_0: '$ACCESS_ID',
+      FORGE_SMOKE_SECRET_1: '$ACCESS_SECRET',
+    },
+  });
+  expect(gitlab['smoke-staging']).not.toHaveProperty('artifacts');
+  for (const jobs of [github.jobs, gitlab]) {
+    for (const [id, job] of Object.entries(jobs))
+      if (id !== 'smoke-staging') expect(JSON.stringify(job)).not.toContain('ACCESS_SECRET');
+  }
+});
