@@ -1,6 +1,16 @@
 ---
-import { darkThemeColor, lightThemeColor } from '../../themes/site-theme';
+import { siteThemes } from '../../themes/site-theme';
+
+const followsSystem = siteThemes.length > 1;
 ---
 
-<meta name="theme-color" content={lightThemeColor} media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content={darkThemeColor} media="(prefers-color-scheme: dark)" />
+{
+  siteThemes.map((theme) => (
+    <meta
+      name="theme-color"
+      content={theme.browserColor}
+      media={followsSystem ? `(prefers-color-scheme: ${theme.colorScheme})` : undefined}
+    />
+  ))
+}
+<meta name="color-scheme" content={siteThemes.map((theme) => theme.colorScheme).join(' ')} />
