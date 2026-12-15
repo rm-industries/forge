@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,6 +56,14 @@ test('minimal packaging preserves unrelated configuration and accepts compact SE
     const minimalSeo = await readFile(join(minimal, seoPath), 'utf8');
     expect(minimalSeo).toMatch(/canonicalPath\s*\}\s*= Astro\.props;/u);
     expect(minimalSeo).not.toContain('publishedTime');
+
+    const files = await readdir(minimal, { recursive: true, withFileTypes: true });
+    const collectionReferences = [];
+    for (const file of files.filter((entry) => entry.isFile())) {
+      const path = join(file.parentPath, file.name);
+      if (/astro:content|getCollection/u.test(await readFile(path, 'utf8'))) collectionReferences.push(path);
+    }
+    expect(collectionReferences).toEqual([]);
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }
