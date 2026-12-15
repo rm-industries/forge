@@ -83,27 +83,32 @@ test('both starters defer only routine TypeScript major updates', async () => {
     });
     await copyMinimalTemplate(defaults, minimal);
     const starters = { default: defaults, minimal };
+    // Keyed by starter, so a failure names the starter that broke the policy.
+    const observed: Record<string, unknown> = {};
     for (const [starter, directory] of Object.entries(starters)) {
       const { updates } = parse(await readFile(join(directory, '.github', 'dependabot.yml'), 'utf8')) as {
         updates: DependabotUpdate[];
       };
       const npm = updates.find((update) => update['package-ecosystem'] === 'npm')!;
-      const typescriptRules = (npm.ignore ?? []).filter((rule) =>
-        ['typescript', '*'].includes(rule['dependency-name']),
-      );
-      expect(typescriptRules, starter).toEqual([typescriptMajor]);
-      // Minor and patch TypeScript updates keep flowing through the development group.
-      expect(npm.groups?.['development-dependencies'], starter).toEqual({
-        'dependency-type': 'development',
-        'update-types': ['minor', 'patch'],
-      });
-      for (const update of updates.filter((update) => update !== npm)) expect(update.ignore, starter).toBeUndefined();
-
       const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
-      expect(manifest.devDependencies.typescript, starter).toMatch(/^\^\d+\./u);
       const guide = await readFile(join(directory, 'docs', 'guides', 'quality-and-troubleshooting.md'), 'utf8');
-      expect(guide, starter).toContain('## Upgrade TypeScript');
+      observed[starter] = {
+        typescriptRules: (npm.ignore ?? []).filter((rule) => ['typescript', '*'].includes(rule['dependency-name'])),
+        // Minor and patch TypeScript updates keep flowing through the development group.
+        developmentGroup: npm.groups?.['development-dependencies'],
+        otherIgnores: updates.filter((update) => update !== npm).map((update) => update.ignore),
+        typescriptRange: /^\^\d+\./u.test(manifest.devDependencies.typescript),
+        upgradeGuide: guide.includes('## Upgrade TypeScript'),
+      };
     }
+    const expected = {
+      typescriptRules: [typescriptMajor],
+      developmentGroup: { 'dependency-type': 'development', 'update-types': ['minor', 'patch'] },
+      otherIgnores: expect.toSatisfy((ignores: unknown[]) => ignores.every((ignore) => ignore === undefined)),
+      typescriptRange: true,
+      upgradeGuide: true,
+    };
+    expect(observed).toEqual({ default: expected, minimal: expected });
 
     const defaultPolicy = parse(await readFile(join(defaults, '.github', 'dependabot.yml'), 'utf8')) as {
       updates: DependabotUpdate[];
