@@ -1,6 +1,7 @@
 import { isAbsolute, relative } from 'node:path';
 
 import { productionDeployment } from './ci/deployment.ts';
+import { usesGithubLabels } from './dependabot-labels.ts';
 import type { GeneratorOptions } from './options';
 
 const unquotedShellPathPattern = /^[\w./@-]+$/u;
@@ -40,6 +41,9 @@ export const formatCompletion = (options: GeneratorOptions, context: CompletionC
     ...(destination === '.' ? [] : [`cd ${commandPath(destination)}`]),
     ...(options.install ? [] : ['npm install # creates your lockfile; use npm ci for later installs']),
     'npm run dev',
+    ...(usesGithubLabels(options.ciProviders)
+      ? ['Create missing Dependabot labels: see "Dependabot labels" in README.md']
+      : []),
   ];
 
   const production = productionDeployment(options.deployments ?? []);

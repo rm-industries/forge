@@ -23,6 +23,7 @@ import { normalizePublicSite } from '../../../templates/default/src/lib/public-s
 import { resolveDeployments } from './ci/deployment.ts';
 import { generationOptionsSchema } from './ci/generation-options.ts';
 import { deriveCiPrefix, validateCiPrefix, workflowPath } from './ci/paths';
+import { createDependabotLabelGuide, dependabotLabelGuidePlaceholder } from './dependabot-labels.ts';
 import { createDeploymentGuide, deploymentGuidePlaceholder } from './deployment-docs.ts';
 import type { GeneratorOptions } from './options';
 import { executeCommand, type CommandExecutor } from './process';
@@ -239,13 +240,19 @@ const customizeTemplate = async (
   };
 
   const deploymentGuidePath = join(projectRoot, 'README.md');
+  const labelGuide = createDependabotLabelGuide(providers);
   await writeFile(
     deploymentGuidePath,
     replaceRawToken(
-      await readFile(deploymentGuidePath, 'utf8'),
-      deploymentGuidePlaceholder,
-      createDeploymentGuide(generationOptionsSchema.parse(ciConfig)),
-      'deployment guide',
+      replaceRawToken(
+        await readFile(deploymentGuidePath, 'utf8'),
+        deploymentGuidePlaceholder,
+        createDeploymentGuide(generationOptionsSchema.parse(ciConfig)),
+        'deployment guide',
+      ),
+      labelGuide ? dependabotLabelGuidePlaceholder : `${dependabotLabelGuidePlaceholder}\n\n`,
+      labelGuide,
+      'Dependabot label guide',
     ),
   );
 

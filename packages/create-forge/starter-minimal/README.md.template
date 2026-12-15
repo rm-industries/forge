@@ -41,6 +41,8 @@ Run `npm run build` and `npm run preview` to inspect production output locally.
 For a site mounted at a subpath, open that subpath on the preview server.
 Use `PLAYWRIGHT_PORT` to select a free port if the default port, 4321, is occupied.
 
+<!-- Forge inserts the Dependabot label setup here during bootstrap. -->
+
 ## Vulnerability reporting
 
 When enabled at bootstrap, the build uses `src/config/security.ts` to write

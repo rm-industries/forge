@@ -36,6 +36,7 @@ describe('completion output', () => {
       Next steps
         cd generated-site
         npm run dev
+        Create missing Dependabot labels: see "Dependabot labels" in README.md
       "
     `);
   });
@@ -57,6 +58,7 @@ describe('completion output', () => {
         cd "site with spaces"
         npm install # creates your lockfile; use npm ci for later installs
         npm run dev
+        Create missing Dependabot labels: see "Dependabot labels" in README.md
       "
     `);
   });
@@ -72,6 +74,7 @@ describe('completion output', () => {
 
       Next steps
         npm run dev
+        Create missing Dependabot labels: see "Dependabot labels" in README.md
       "
     `);
   });
@@ -93,6 +96,7 @@ describe('completion output', () => {
       \u001B[1mNext steps\u001B[22m
         cd generated-site
         npm run dev
+        Create missing Dependabot labels: see "Dependabot labels" in README.md
       "
     `);
   });
@@ -116,4 +120,19 @@ test('warns when a preview CMS can edit production', () => {
   const site = { name: 'preview', sourceBranch: 'dev', target: 'github-pages', cms: true } as const;
   const report = formatCompletion({ ...options, deployments: [site] }, { destination: '.' });
   expect(report).toContain('Warning: preview CMS writes to the configured branch, which may be production');
+});
+
+test.each([
+  [undefined, true],
+  [['github'], true],
+  [['github', 'gitlab'], true],
+  [['gitlab'], false],
+] as const)('points %j projects to Dependabot label setup: %s', (ciProviders, pointed) => {
+  const report = formatCompletion(
+    { ...options, ...(ciProviders ? { ciProviders: [...ciProviders] } : {}) },
+    { destination: '.', color: false },
+  );
+  const nextSteps = report.split('Next steps\n')[1] ?? '';
+  expect(nextSteps.includes('Create missing Dependabot labels: see "Dependabot labels" in README.md')).toBe(pointed);
+  expect(report.includes('label')).toBe(pointed);
 });
