@@ -6,20 +6,23 @@ import {
   installCloudflareTool,
   verifyCloudflareArtifact,
 } from './cloudflare.ts';
-import { resolveDeployments } from './deployment.ts';
+import { deploymentBuildVariables, resolveDeployments, type ResolvedDeployment } from './deployment.ts';
 import { shellQuote, type CiGenerationOptions } from './generation-options.ts';
 import { planSchema, siteWork, type WorkPlan } from './model.ts';
 import { gitlabJobSchema, gitlabPipelineSchema, type GitlabJob } from './schema.ts';
 import { smokeEnvironment } from './smoke.ts';
 
-export function createGitlabPipeline(
+export function createGitlabPipeline(config: CiGenerationOptions, plan: WorkPlan = siteWork) {
+  return renderGitlabPipeline(config, planSchema.parse(plan), resolveDeployments(config.deployments, config.primary));
+}
+
+function renderGitlabPipeline(
   config: CiGenerationOptions,
-  plan: WorkPlan = siteWork,
+  plan: WorkPlan,
+  deployments: ResolvedDeployment[],
 ): z.infer<typeof gitlabPipelineSchema> {
-  plan = planSchema.parse(plan);
-  const deployments = resolveDeployments(config.deployments, config.primary);
   if (deployments.length > 1) {
-    const result = createGitlabPipeline({ ...config, deployments: [deployments[0]!] }, plan);
+    const result = renderGitlabPipeline(config, plan, [deployments[0]!]);
     delete result.deploy;
     delete result['smoke-deployed'];
     for (const id of Object.keys(plan)) {
@@ -39,7 +42,9 @@ export function createGitlabPipeline(
       result[id] = job;
     }
     for (const deployment of deployments) {
-      const rendered = createGitlabPipeline({ ...config, deployments: [deployment] }, plan);
+      const rendered = renderGitlabPipeline(config, plan, [deployment]);
+      const packageId = `package-${deployment.name}`;
+      if (rendered[packageId]) result[packageId] = rendered[packageId];
       if (rendered.deploy) {
         result[`deploy-${deployment.name}`] = rendered.deploy;
         const smoke = gitlabJobSchema.parse(rendered['smoke-deployed']);
@@ -141,7 +146,7 @@ export function createGitlabPipeline(
         : {}),
     });
   }
-  const deployment = resolveDeployments(config.deployments, config.primary)[0];
+  const [deployment] = deployments;
   const nativePages = config.deployments === undefined || deployment?.target === 'gitlab-pages';
   const sourceBranch =
     config.deployments === undefined ? '$CI_DEFAULT_BRANCH' : JSON.stringify(deployment?.sourceBranch ?? 'main');
@@ -154,13 +159,28 @@ export function createGitlabPipeline(
           },
         ]
       : [{ when: 'never' as const }];
+  const variables = deployment && config.primary === 'gitlab' && deploymentBuildVariables(deployment);
+  const packageId = variables ? `package-${deployment!.name}` : 'build';
+  const deployNeeds = Object.keys(plan).map((job) => ({ job, artifacts: job === packageId }));
+  if (variables) {
+    deployNeeds.push({ job: packageId, artifacts: true });
+    jobs[packageId] = gitlabJobSchema.parse({
+      image: `node:${config.nodeVersion}`,
+      stage: stage('validate-build'),
+      needs: [{ job: 'build', artifacts: false }],
+      rules: deployRules,
+      variables,
+      script: ['npm run build', 'npm run validate:build'],
+      artifacts: { paths: [`${config.directory}/dist`], when: 'on_success', expire_in: '7 days' },
+    });
+  }
   if (nativePages) {
     jobs.deploy = gitlabJobSchema.parse({
       image: `node:${config.nodeVersion}`,
       stage: 'deploy',
       ...(deployment ? { resource_group: `${deployment.name}-${deployment.target}` } : {}),
       before_script: [],
-      needs: Object.keys(plan).map((job) => ({ job, artifacts: job === 'build' })),
+      needs: deployNeeds,
       script: [`test -f ${shellQuote(`${config.directory}/dist/index.html`)}`],
       rules: deployRules,
       pages: {
@@ -201,7 +221,7 @@ export function createGitlabPipeline(
       stage: 'deploy',
       resource_group: `${deployment.name}-${deployment.project}`,
       before_script: [`cd ${shellQuote(config.directory)}`],
-      needs: Object.keys(plan).map((job) => ({ job, artifacts: job === 'build' })),
+      needs: deployNeeds,
       rules: deployRules,
       environment: { name: deployment.name, url: deployment.url },
       variables: { WRANGLER_SEND_METRICS: 'false' },

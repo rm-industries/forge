@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
-import { deploymentPlanSchema, resolveDeployments, type DeploymentEnvironment } from './deployment.ts';
+import {
+  productionDeployment,
+  deploymentPlanSchema,
+  resolveDeployments,
+  type DeploymentEnvironment,
+} from './deployment.ts';
 
 const lineBreakPattern = /[\r\n]/;
 const workflowPrefixPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -43,7 +48,7 @@ export function githubRenewal(
   deployments: DeploymentEnvironment[],
 ): { cron: string; deployment: DeploymentEnvironment } | undefined {
   if (!config.renewSecurityTxt || config.primary !== 'github') return undefined;
-  const deployment = deployments.find(({ name }) => name === 'production');
+  const deployment = productionDeployment(deployments);
   if (deployment) return { cron: `${config.automationMinute} 9 1 * *`, deployment };
 }
 

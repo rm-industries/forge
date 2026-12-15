@@ -49,7 +49,7 @@ test('accepts a structured deployment and rejects malformed or unsupported input
     { interactive: false },
   );
   expect(result.exitCode).toBe(0);
-  expect(result.options?.deployments).toEqual([deployment]);
+  expect(result.options?.deployments).toEqual([{ ...deployment, indexable: false, cms: false }]);
   for (const input of ['not-json', '{}', JSON.stringify({ ...deployment, target: 'cloudflare-pages' })]) {
     const invalid = await runCli(['--deployment', input], '1.1.1', { interactive: false });
     expect(invalid.exitCode).toBe(1);

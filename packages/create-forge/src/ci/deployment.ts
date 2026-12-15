@@ -37,9 +37,22 @@ const deploymentUrlSchema = z
     );
   }, 'Invalid deployment URL');
 
+const headerNamePattern = /^(?!host$|proxy-)[a-z0-9-]+$/i;
+const secretNamePattern = /^(?!github_)[a-z_][a-z0-9_]*$/i;
+const smokeHeaders = z
+  .record(z.string().regex(headerNamePattern), z.string().regex(secretNamePattern))
+  .refine((headers) => {
+    const names = Object.keys(headers);
+    return new Set(names.map((name) => name.toLowerCase())).size === names.length;
+  }, 'Smoke header names must be unique ignoring case');
+
 const environmentFields = {
   name: z.string().regex(environmentNamePattern, 'Invalid deployment environment name').max(80),
   sourceBranch: sourceBranchSchema,
+  indexable: z.boolean().optional(),
+  cms: z.boolean().optional(),
+  smokeHeaders: smokeHeaders.optional(),
+  syncBranch: z.boolean().optional(),
 };
 const pagesPathPrefixPattern = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/;
 const cloudflareProjectNamePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -93,12 +106,16 @@ export const deploymentPlanSchema = z.array(deploymentEnvironmentSchema).superRe
   }
 });
 
-export function resolveDeployments(
-  input: unknown[] | undefined,
-  primary: 'github' | 'gitlab' | undefined,
-): DeploymentEnvironment[] {
+export function productionDeployment(deployments: DeploymentEnvironment[]) {
+  return (
+    deployments.find(({ name }) => name === 'production') ??
+    deployments.find(({ sourceBranch }) => sourceBranch === 'main')
+  );
+}
+
+export function resolveDeployments(input: unknown[] | undefined, primary: 'github' | 'gitlab' | undefined) {
   if (input === undefined)
-    return primary ? [{ name: 'production', sourceBranch: 'main', target: `${primary}-pages` }] : [];
+    input = primary ? [{ name: 'production', sourceBranch: 'main', target: `${primary}-pages` }] : [];
   const result = deploymentPlanSchema.safeParse(input);
   if (!result.success)
     throw new Error(`Invalid deployment: ${result.error.issues.map((issue) => issue.message).join('; ')}`);
@@ -110,5 +127,26 @@ export function resolveDeployments(
       ))
   )
     throw new Error('Deployment target requires the matching primary CI provider');
-  return result.data;
+  const production = productionDeployment(result.data);
+  if (result.data.some((deployment) => deployment.syncBranch)) {
+    if (primary !== 'github') throw new Error('Deployment syncBranch requires GitHub as primary CI');
+    if (!production || production.syncBranch)
+      throw new Error('Deployment syncBranch requires a separate production deployment');
+  }
+  return result.data.map((deployment) => ({
+    ...deployment,
+    indexable: deployment.indexable ?? deployment === production,
+    cms: deployment.cms ?? deployment === production,
+  }));
+}
+
+export type ResolvedDeployment = ReturnType<typeof resolveDeployments>[number];
+
+export function deploymentBuildVariables(deployment: ResolvedDeployment) {
+  if (deployment.indexable && deployment.cms) return undefined;
+  return {
+    FORGE_INDEXABLE: String(deployment.indexable),
+    FORGE_CMS: String(deployment.cms),
+    ...(deployment.url ? { PUBLIC_SITE_URL: deployment.url } : {}),
+  };
 }

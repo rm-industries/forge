@@ -1,5 +1,6 @@
 import { isAbsolute, relative } from 'node:path';
 
+import { productionDeployment } from './ci/deployment.ts';
 import type { GeneratorOptions } from './options';
 
 const unquotedShellPathPattern = /^[\w./@-]+$/u;
@@ -41,8 +42,12 @@ export const formatCompletion = (options: GeneratorOptions, context: CompletionC
     'npm run dev',
   ];
 
+  const production = productionDeployment(options.deployments ?? []);
+  const deploymentReport = options.deployments?.length
+    ? `\n  Production deployment: ${production ? `${production.name} (${production.sourceBranch})` : 'none'}`
+    : '';
   const skipped = context.skippedConfiguration?.length
     ? `\n${decorate.bold('Preserved existing configuration')}\n${context.skippedConfiguration.map((path) => `  ${path}`).join('\n')}\n`
     : '';
-  return `${decorate.green('✓')} Created ${options.siteName} in ${destination}\n\n${decorate.bold('Setup')}\n  Dependencies: ${options.install ? 'installed' : 'skipped'}\n  Git repository: ${options.git ? 'initialized' : 'skipped'}\n\n${skipped}${decorate.bold('Next steps')}\n${commands.map((command) => `  ${command}`).join('\n')}\n`;
+  return `${decorate.green('✓')} Created ${options.siteName} in ${destination}\n\n${decorate.bold('Setup')}\n  Dependencies: ${options.install ? 'installed' : 'skipped'}\n  Git repository: ${options.git ? 'initialized' : 'skipped'}${deploymentReport}\n\n${skipped}${decorate.bold('Next steps')}\n${commands.map((command) => `  ${command}`).join('\n')}\n`;
 };
