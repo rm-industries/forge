@@ -39,6 +39,17 @@ test('can include drafts in date order', () => {
   ]);
 });
 
+test('orders articles published on the same date by id, whatever order the loader returns', () => {
+  const sameDay = [
+    article('b-second', '2026-04-01'),
+    article('a-first', '2026-04-01'),
+    article('c-third', '2026-04-01'),
+  ];
+
+  expect(ids(selectArticles(sameDay))).toEqual(['a-first', 'b-second', 'c-third']);
+  expect(ids(selectArticles([...sameDay].reverse()))).toEqual(['a-first', 'b-second', 'c-third']);
+});
+
 test('leaves the loaded entries unchanged', () => {
   const loaded = [...fixtures];
 

@@ -136,7 +136,9 @@ an empty list. Do not rely on the real `getCollection()` in a unit test.
 
 Keep the rule in a pure function that takes the loaded entries. The starter's
 [`src/lib/articles.ts`](../templates/default/src/lib/articles.ts) exports `selectArticles()`, which
-drops drafts and orders articles newest first. Its
+drops drafts and orders articles newest first. Articles published on the same
+date are ordered by ID, so the order, and the previous and next links built from
+it, never depend on the order in which the loader returns files. Its
 [unit test](../templates/default/src/lib/articles.test.ts) passes nonempty fixtures and asserts
 the exact IDs in order:
 
@@ -161,7 +163,8 @@ test('selects published articles newest first from known entries', () => {
 
 An empty or reordered result fails this test. Avoid assertions that an empty
 list satisfies, such as checking every entry in a loop or only checking that
-the result is an array.
+the result is an array. A second test passes articles that share a date in two
+different orders and expects the same ID order from both.
 
 ### Replace `getCollection()` when testing a caller
 
