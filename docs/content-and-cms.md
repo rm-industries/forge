@@ -108,6 +108,139 @@ When adding or changing a field:
 Do not create a separate CMS YAML schema. A second schema can drift from the
 validation applied during builds.
 
+## Fail the build on invalid collections
+
+Sites often add collections next to the articles, such as services loaded from a
+JSON file. Validate them at two levels:
+
+- **Entry rules** check one entry at a time. Put them in the collection schema.
+  Astro validates each entry as the loader stores it and stops the build with
+  the collection, entry ID and field, such as `services → content-audit` and
+  `order`.
+- **Collection rules** compare entries or require content to exist, such as
+  unique `order` values or at least one service. A schema cannot see other
+  entries, and a loader can finish without entries, so check these rules where a
+  page loads the collection. A production build renders every static page, and
+  an error thrown there stops the build even when the loader produced nothing.
+
+Define the collections next to the generated ones in `src/content.config.ts`,
+then add their names to the expectation in `src/content.config.test.ts`:
+
+```ts
+import { createAstroCollections } from '@rm-industries/content-model/astro';
+import { file, glob } from 'astro/loaders';
+import { z } from 'astro/zod';
+import { defineCollection } from 'astro:content';
+
+import { contentModels } from './config/content-models/registry.ts';
+
+export const collections = {
+  ...createAstroCollections(contentModels),
+  // Required: the services page fails the build when this collection is empty.
+  services: defineCollection({
+    loader: file('src/data/services.json'),
+    schema: z.object({
+      title: z.string().min(1),
+      summary: z.string().min(1),
+      order: z.number().int().positive(),
+    }),
+  }),
+  // Optional: an empty directory is a valid state.
+  announcements: defineCollection({
+    loader: glob({ pattern: '**/*.md', base: './src/content/announcements' }),
+    schema: z.object({ title: z.string().min(1) }),
+  }),
+};
+```
+
+Keep the collection rules in a small module, here `src/lib/collection-rules.ts`:
+
+```ts
+type OrderedEntry = { id: string; data: { order: number } };
+
+// Whole-collection rule: a schema validates one entry at a time, so it cannot see two
+// entries that share an order value.
+export const sortByUniqueOrder = <Entry extends OrderedEntry>(collection: string, entries: readonly Entry[]) => {
+  const sorted = [...entries].sort((left, right) => left.data.order - right.data.order);
+  const duplicates = Map.groupBy(sorted, ({ data }) => data.order)
+    .entries()
+    .filter(([, group]) => group.length > 1)
+    .map(([order, group]) => `duplicate order ${order}: ${group.map(({ id }) => id).join(', ')}`)
+    .toArray();
+  if (duplicates.length > 0) throw new Error(`Collection "${collection}" has ${duplicates.join('; ')}.`);
+  return sorted;
+};
+
+// Whole-collection rule for content a page cannot do without. Some loader problems, such as
+// a missing source file, are logged without failing the build and leave the collection empty.
+export const requireEntries = <Entry>(collection: string, entries: readonly Entry[]) => {
+  if (entries.length === 0) {
+    throw new Error(
+      `Required collection "${collection}" has no entries. Check its source and the loader messages above.`,
+    );
+  }
+  return entries;
+};
+```
+
+Apply them in the page that renders the required collection. Leave optional
+collections unchecked so that an empty one still builds; this page shows a
+message when there are no announcements:
+
+```astro
+---
+import { getCollection } from 'astro:content';
+
+import Container from '../components/ui/Container.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { requireEntries, sortByUniqueOrder } from '../lib/collection-rules';
+
+// Runs while the production build renders this page, so it also catches a loader that
+// logged an error or found no source and left the collection empty.
+const services = sortByUniqueOrder('services', requireEntries('services', await getCollection('services')));
+const announcements = await getCollection('announcements');
+---
+```
+
+Test the rules with a few known entries, including a duplicate order and an
+empty list, so the 100% coverage thresholds still pass. The build then fails
+with messages such as:
+
+```text
+Collection "services" has duplicate order 2: content-audit, launch-support.
+Required collection "services" has no entries. Check its source and the loader messages above.
+```
+
+Forge builds this example in a fixture site with
+`npm run test:template:collections`. See the
+[collection validation fixture](../fixtures/collection-validation/README.md).
+
+### Loader behavior with Astro 7.5
+
+These results come from production builds with Astro 7.5.1, the newest release
+in the starter's `^7.4.0` range when this example was verified. Recheck them
+after upgrading Astro. The last column shows the result without the collection
+rules above.
+
+| Problem in the content                                        | Without collection rules                                |
+| ------------------------------------------------------------- | ------------------------------------------------------- |
+| Malformed JSON or YAML, or a custom `parser` throws           | The build fails and names the file.                     |
+| An entry does not match the schema                            | The build fails and names the entry and field.          |
+| The `file()` source is missing                                | Astro logs an error; the build passes with no entries.  |
+| The file holds `[]` or a value that is not an array or object | Astro logs a message; the build passes with no entries. |
+| An item has no `id` or `slug`                                 | Astro logs an error and skips that item.                |
+| Two entries share an `order` value                            | The build passes.                                       |
+| The `glob()` directory is empty or missing                    | Astro logs a warning; the build passes with no entries. |
+
+Astro 7.4 only logged a parse error and built the collection without entries.
+`requireEntries` turns that case into a failed build as well. It cannot notice a
+skipped item while other entries remain, so give every item an `id`.
+
+Locally, Astro caches loaded entries in `node_modules/.astro`. When a `file()`
+source disappears, the next local build can still render the cached entries,
+while a clean checkout such as CI builds none. Delete `node_modules/.astro`
+before building to see what CI sees.
+
 ## Media
 
 The default CMS stores uploaded media under `public/assets/` and publishes it
