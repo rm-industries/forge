@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 
 import { copyMinimalTemplate } from '../scripts/copy-minimal-template.ts';
-import { createDependabotLabelGuide, dependabotLabelGuidePlaceholder } from './dependabot-labels.ts';
+import { createDependabotLabelGuide, dependabotLabelGuidePlaceholder } from './github-setup.ts';
 
 const createdLabelPattern = /^create_missing_label (\S+) /gmu;
 const defaults = fileURLToPath(new URL('../../../templates/default', import.meta.url));

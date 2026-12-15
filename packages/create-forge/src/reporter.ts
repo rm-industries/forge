@@ -1,8 +1,7 @@
 import { isAbsolute, relative } from 'node:path';
 
 import { productionDeployment } from './ci/deployment.ts';
-import { dependabotLabelReminder } from './dependabot-labels.ts';
-import { dependencyGraphReminder, usesGithubActions } from './github-setup.ts';
+import { githubSetupReminders } from './github-setup.ts';
 import type { GeneratorOptions } from './options';
 
 const unquotedShellPathPattern = /^[\w./@-]+$/u;
@@ -52,8 +51,9 @@ export const formatCompletion = (options: GeneratorOptions, context: CompletionC
     for (const deployment of options.deployments ?? [])
       if (deployment !== production && deployment.cms)
         deploymentReport += `\n  Warning: ${deployment.name} CMS writes to the configured branch, which may be production.`;
-  const githubSetup = usesGithubActions(options.ciProviders)
-    ? `${decorate.bold('GitHub setup')}\n  ${dependencyGraphReminder}\n  See the README deployment setup for eligibility and troubleshooting.\n  ${dependabotLabelReminder}\n\n`
+  const reminders = githubSetupReminders(options.ciProviders);
+  const githubSetup = reminders.length
+    ? `${decorate.bold('GitHub setup')}\n${reminders.map((reminder) => `  ${reminder}`).join('\n')}\n\n`
     : '';
   const skipped = context.skippedConfiguration?.length
     ? `\n${decorate.bold('Preserved existing configuration')}\n${context.skippedConfiguration.map((path) => `  ${path}`).join('\n')}\n`

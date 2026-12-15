@@ -9,7 +9,7 @@ import {
   workflowPath,
   type CiGenerationOptions,
 } from './ci/generation-options.ts';
-import { dependencyGraphGuide } from './github-setup.ts';
+import { dependencyGraphGuide, usesGithubActions } from './github-setup.ts';
 
 export const deploymentGuidePlaceholder = '<!-- Forge inserts the selected deployment plan here during bootstrap. -->';
 
@@ -19,12 +19,12 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
   const providerName = config.primary === 'github' ? 'GitHub Actions' : 'GitLab CI';
   const sections: string[] = [];
   const link = (path: string) => posix.join(config.repositoryRoot, path);
-  if (config.providers.includes('github'))
+  if (usesGithubActions(config.providers))
     sections.push(`[GitHub project workflow](${link(workflowPath('project', config))})`);
   if (config.providers.includes('gitlab'))
     sections.push(`[GitLab pipeline](${link(config.prefix ? `.gitlab/ci/${config.prefix}.yml` : '.gitlab-ci.yml')})`);
   sections.push('');
-  if (config.providers.includes('github'))
+  if (usesGithubActions(config.providers))
     sections.push(...dependencyGraphGuide(link(workflowPath('security', config))), '');
   const renewal = githubRenewal(config, deployments);
   const addRenewalInstructions = () => {

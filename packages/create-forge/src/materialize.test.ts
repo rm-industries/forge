@@ -7,8 +7,8 @@ import { parse } from 'yaml';
 
 import type { CiGenerationOptions } from './ci/generation-options.ts';
 import { writeCi } from './ci/write.ts';
-import { dependabotLabelGuidePlaceholder } from './dependabot-labels.ts';
 import { deploymentGuidePlaceholder } from './deployment-docs.ts';
+import { dependabotLabelGuidePlaceholder } from './github-setup.ts';
 import { MaterializationError, materializeProject } from './materialize';
 import type { GeneratorOptions } from './options';
 import { deriveScheduleMinutes } from './schedule';

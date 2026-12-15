@@ -9,6 +9,7 @@ import { normalizePublicSite } from '../../../templates/default/src/lib/public-s
 import { resolveDeployments } from './ci/deployment.ts';
 import { generationOptionsSchema } from './ci/generation-options.ts';
 import { validateCiPrefix } from './ci/paths';
+import { usesGithubActions } from './github-setup.ts';
 import {
   defaultDescription,
   defaultUrl,
@@ -147,7 +148,7 @@ export const resolveOptions = async (
     throw new InputError('--ci-providers must be a non-empty list of unique providers: github,gitlab');
   if (provided.primaryCi !== undefined && !providers.data.includes(provided.primaryCi))
     throw new InputError('--primary-ci must be one of the enabled CI providers');
-  const primary = provided.primaryCi ?? (providers.data.includes('github') ? 'github' : 'gitlab');
+  const primary = provided.primaryCi ?? (usesGithubActions(providers.data) ? 'github' : 'gitlab');
   const deployments = resolveDeployments(provided.deployments, primary);
   if (!interactive && !useDefaults && !hasEveryExplicitValue(provided)) {
     throw new InputError(
