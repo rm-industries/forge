@@ -650,8 +650,8 @@ test('limits smoke secrets to the protected deployment and omits failure evidenc
   });
   expect(gitlab['smoke-staging']).not.toHaveProperty('artifacts');
   for (const jobs of [github.jobs, gitlab]) {
-    for (const [id, job] of Object.entries(jobs))
-      if (id !== 'smoke-staging') expect(JSON.stringify(job)).not.toContain('ACCESS_SECRET');
+    const otherJobs = Object.entries(jobs).filter(([id]) => id !== 'smoke-staging');
+    expect(JSON.stringify(otherJobs)).not.toContain('ACCESS_SECRET');
   }
 });
 
