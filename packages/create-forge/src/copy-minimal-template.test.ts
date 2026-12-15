@@ -64,6 +64,41 @@ test('minimal packaging preserves unrelated configuration and accepts compact SE
       if (/astro:content|getCollection/u.test(await readFile(path, 'utf8'))) collectionReferences.push(path);
     }
     expect(collectionReferences).toEqual([]);
+
+    // Collection testing and validation add no packages: the minimal manifest keeps exactly these.
+    const manifest = JSON.parse(await readFile(join(minimal, 'package.json'), 'utf8')) as Record<
+      'dependencies' | 'devDependencies',
+      Record<string, string>
+    >;
+    expect(Object.keys(manifest.dependencies).toSorted()).toEqual([
+      '@astrojs/sitemap',
+      '@fontsource/fira-sans',
+      'astro',
+    ]);
+    expect(Object.keys(manifest.devDependencies).toSorted()).toEqual([
+      '@astrojs/check',
+      '@axe-core/playwright',
+      '@catppuccin/daisyui',
+      '@catppuccin/palette',
+      '@lhci/cli',
+      '@playwright/test',
+      '@tailwindcss/vite',
+      '@vitest/coverage-v8',
+      'audit-ci',
+      'cspell',
+      'daisyui',
+      'knip',
+      'markdownlint-cli2',
+      'oxfmt',
+      'oxlint',
+      'parse5',
+      'schema-dts',
+      'stylelint',
+      'stylelint-config-standard',
+      'tailwindcss',
+      'typescript',
+      'vitest',
+    ]);
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }
