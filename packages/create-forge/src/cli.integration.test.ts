@@ -271,6 +271,8 @@ describe.each(['default', 'minimal'] as const)('dependency graph guidance for th
   test.each(githubProviderChoices)('reminds %s projects to enable the dependency graph', async (_, flags) => {
     const { readme, output } = await scaffold(starter, [...flags]);
     expect(output).toContain('Enable the GitHub dependency graph before opening your first pull request.');
+    expect(output).toContain('Create missing Dependabot labels: see "Dependabot labels" in README.md.');
+    expect(readme).toContain('## Dependabot labels');
     expect(readme).toContain('### GitHub dependency graph');
     for (const expected of [
       // Eligibility is separate from enablement.
@@ -278,10 +280,10 @@ describe.each(['default', 'minimal'] as const)('dependency graph guidance for th
       'GitHub Code Security',
       'Eligibility alone does not enable the graph',
       // The setting to change.
-      '**Settings**',
-      '**Dependency graph**',
-      // A disabled graph is distinguishable from a vulnerability finding.
-      'Dependency review is not supported on this repository',
+      '**Settings** → **Advanced Security** → **Dependency graph** → **Enable**',
+      'Older versions of\n      the settings UI show **Advanced Security** as **Code security**',
+      // A disabled graph is distinguishable from a vulnerability finding by the stable error prefix.
+      '"Dependency review is not supported"',
       're-run the failed job',
       'high or critical',
       'Do not lower `fail-on-severity`',

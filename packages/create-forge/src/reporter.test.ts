@@ -139,13 +139,14 @@ test('warns when a preview CMS can edit production', () => {
 });
 
 test.each([
-  [undefined, true],
-  [['github'], true],
-  [['github', 'gitlab'], true],
-  [['gitlab'], false],
-] as const)('points %j projects to Dependabot label setup: %s', (ciProviders, pointed) => {
+  [undefined, undefined, true],
+  [['github'], undefined, true],
+  [['github', 'gitlab'], undefined, true],
+  [['gitlab', 'github'], 'gitlab', true],
+  [['gitlab'], undefined, false],
+] as const)('points %j projects with primary %s to Dependabot label setup: %s', (ciProviders, primaryCi, pointed) => {
   const report = formatCompletion(
-    { ...options, ...(ciProviders ? { ciProviders: [...ciProviders] } : {}) },
+    { ...options, ...(ciProviders ? { ciProviders: [...ciProviders] } : {}), ...(primaryCi ? { primaryCi } : {}) },
     { destination: '.', color: false },
   );
   const githubSetup = report.split('GitHub setup\n')[1]?.split('\n\n')[0] ?? '';
