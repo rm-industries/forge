@@ -221,6 +221,16 @@ Repository checkpoint `v*` tags record milestones and never publish packages.
 Close a checkpoint only with scope, quality, security, documentation and release
 evidence complete, including current required audits and affected support lanes.
 
+### Generated browser check freshness
+
+Run `node packages/create-forge/scripts/test-build-freshness.ts` after `npm ci`.
+It packs the generator, generates default and minimal sites, and installs
+Chromium. From a clean checkout and after each homepage edit, `npm run test:e2e`
+and `npm run lighthouse:ci` must check the newly built page. A broken build must
+stop both before a preview starts. The `:prebuilt` commands must check an
+existing build without rebuilding or changing it. GitHub runs this check in the
+primary generator runtime, next to the generated CMS check.
+
 ### Generated CMS save verification
 
 Run `node packages/create-forge/scripts/test-generated-cms.ts` after

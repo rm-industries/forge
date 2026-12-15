@@ -66,6 +66,20 @@ describe('shared work and provider rendering', () => {
       expect(job.steps.some((step) => 'run' in step && step.run.includes('npm run build'))).toBe(false);
     }
   });
+  test.each([
+    ['browser-tests', 'npm run test:e2e:prebuilt'],
+    ['lighthouse', 'npm run lighthouse:ci:prebuilt'],
+  ])('runs %s against the downloaded build instead of rebuilding it', (id, command) => {
+    const github = createGithubWorkflows(config, pins).project.jobs[id]!;
+    const githubCommands = github.steps.flatMap((step) => ('run' in step ? [step.run] : []));
+    expect(githubCommands.some((run) => run.includes(command))).toBe(true);
+    const gitlab = createGitlabPipeline(config)[id] as { script: string[]; needs: unknown };
+    expect(gitlab.script.some((run) => run.includes(command))).toBe(true);
+    expect(gitlab.needs).toEqual([{ job: 'build', artifacts: true }]);
+    for (const run of [...githubCommands, ...gitlab.script]) {
+      expect(run).not.toMatch(/npm run (?:build|test:e2e|test:a11y|lighthouse:ci)(?:\s|$)/u);
+    }
+  });
   test('filters workflow validation while keeping project and security checks unconditional', () => {
     const workflows = createGithubWorkflows(config, pins);
     for (const event of ['push', 'pull_request'] as const) {
@@ -157,7 +171,7 @@ describe('shared work and provider rendering', () => {
     expect(script[0]).toBe('npx playwright install --with-deps chromium');
     expect(script[1]).toContain('export CHROME_PATH=');
     expect(script[1]).toContain('chromium.executablePath()');
-    expect(script[2]).toBe('npm run lighthouse:ci');
+    expect(script[2]).toBe('npm run lighthouse:ci:prebuilt');
     expect(gitlab['browser-tests']).not.toHaveProperty('variables');
     expect(JSON.stringify(createGithubWorkflows(config, pins))).not.toContain(
       '--no-sandbox --disable-dev-shm-usage --disable-gpu',

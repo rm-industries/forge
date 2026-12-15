@@ -69,13 +69,13 @@ working on a new machine:
 npx playwright install chromium firefox webkit
 ```
 
-Run `npm run build` first, then rerun `npm run test:e2e`. Screenshots and traces are written to
+Rerun `npm run test:e2e`; it rebuilds the site before testing. Screenshots and traces are written to
 `test-results/`; the HTML report is written to `playwright-report/`. Both are
 generated and ignored. CI retains them for failed runs.
 
 ### Lighthouse fails
 
-Run `npm run build` followed by `npm run lighthouse:ci` and inspect `.lighthouseci/`. Confirm the test used
+Run `npm run lighthouse:ci`, which rebuilds the site before auditing, and inspect `.lighthouseci/`. Confirm the test used
 the production build, then compare the failing route and resource type with
 `docs/performance-budget.md`. Optimize the change or document a deliberately
 reviewed budget revision; do not raise a threshold only to pass CI.

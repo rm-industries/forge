@@ -94,7 +94,7 @@ const testCustomization = async () => {
     await run(defaultDirectory, ['install']);
     for (const command of ['test', 'build', 'validate:build']) await run(defaultDirectory, ['run', command]);
     await run(defaultDirectory, ['exec', '--', 'playwright', 'install', '--with-deps', 'chromium']);
-    await run(defaultDirectory, ['run', 'test:e2e', '--', '--project=chromium', '--workers=2']);
+    await run(defaultDirectory, ['run', 'test:e2e:prebuilt', '--', '--project=chromium', '--workers=2']);
     await access(join(defaultDirectory, 'dist/studio/index.html'));
     const article = await readFile(join(defaultDirectory, 'dist/articles/our-first-story/index.html'), 'utf8');
     if (!article.includes('Our first story')) throw new Error('Customized article was not built.');
@@ -110,6 +110,7 @@ const testCustomization = async () => {
   }
 };
 
+// Prebuilt commands keep each marked dist/ intact.
 // Parallel worktrees: two distinguishable builds (one mounted below a base path) on
 // separate PLAYWRIGHT_PORT values, next to an unrelated server that must stay untouched.
 const previewProbe = `import { writeFileSync } from 'node:fs';
@@ -210,7 +211,9 @@ const testPreviewIsolation = async () => {
     const portEnv = (site: (typeof sites)[number]) => ({ ...site.env, PLAYWRIGHT_PORT: String(ports.get(site.name)) });
 
     await Promise.all(
-      sites.map((site) => succeed(site.directory, ['run', 'test:e2e', '--', '--project=chromium'], portEnv(site))),
+      sites.map((site) =>
+        succeed(site.directory, ['run', 'test:e2e:prebuilt', '--', '--project=chromium'], portEnv(site)),
+      ),
     );
     for (const site of sites) {
       const probe = JSON.parse(await readFile(join(site.directory, 'preview-probe.json'), 'utf8'));
@@ -221,7 +224,9 @@ const testPreviewIsolation = async () => {
     }
 
     await Promise.all(
-      sites.map((site) => succeed(site.directory, ['run', 'lighthouse:ci'], { ...portEnv(site), ...lighthouseEnv })),
+      sites.map((site) =>
+        succeed(site.directory, ['run', 'lighthouse:ci:prebuilt'], { ...portEnv(site), ...lighthouseEnv }),
+      ),
     );
     for (const site of sites) {
       const reports = (await readdir(join(site.directory, '.lighthouseci'))).filter((name) =>
@@ -242,10 +247,15 @@ const testPreviewIsolation = async () => {
     for (const port of ports.values()) await assertPortReleased(port);
 
     const conflictEnv = { ...first.env, PLAYWRIGHT_PORT: String(conflictPort) };
-    await fail(first.directory, ['run', 'test:e2e', '--', '--project=chromium'], conflictEnv, String(conflictPort));
     await fail(
       first.directory,
-      ['run', 'lighthouse:ci'],
+      ['run', 'test:e2e:prebuilt', '--', '--project=chromium'],
+      conflictEnv,
+      String(conflictPort),
+    );
+    await fail(
+      first.directory,
+      ['run', 'lighthouse:ci:prebuilt'],
       { ...conflictEnv, ...lighthouseEnv },
       'Cannot start the preview server',
     );
@@ -258,8 +268,8 @@ const testPreviewIsolation = async () => {
 
     for (const port of ['0', '65536', 'abc']) {
       for (const command of [
-        ['run', 'test:e2e', '--', '--project=chromium'],
-        ['run', 'lighthouse:ci'],
+        ['run', 'test:e2e:prebuilt', '--', '--project=chromium'],
+        ['run', 'lighthouse:ci:prebuilt'],
       ]) {
         await fail(first.directory, command, { ...first.env, PLAYWRIGHT_PORT: port }, 'PLAYWRIGHT_PORT must be');
       }
@@ -268,7 +278,7 @@ const testPreviewIsolation = async () => {
     const failedPort = ports.get(first.name);
     await fail(
       first.directory,
-      ['run', 'test:e2e', '--', '--project=chromium', 'preview-probe'],
+      ['run', 'test:e2e:prebuilt', '--', '--project=chromium', 'preview-probe'],
       { ...portEnv(first), PREVIEW_PROBE_FAIL: '1' },
       'Requested preview probe failure',
     );
