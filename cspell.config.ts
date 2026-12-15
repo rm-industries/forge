@@ -56,6 +56,8 @@ export default defineConfig({
     'Mohandas',
     'prefersdark',
     'preminor',
+    'prerender',
+    'prerendered',
     'rahul',
     'rahulmohandas',
     'SLSA',

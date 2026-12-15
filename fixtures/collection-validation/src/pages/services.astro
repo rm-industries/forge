@@ -1,0 +1,42 @@
+---
+import { getCollection } from 'astro:content';
+
+import Container from '../components/ui/Container.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { requireEntries, sortByUniqueOrder } from '../lib/collection-rules';
+
+// Runs while the production build renders this page, so it also catches a loader that
+// logged an error or found no source and left the collection empty.
+const services = sortByUniqueOrder('services', requireEntries('services', await getCollection('services')));
+const announcements = await getCollection('announcements');
+---
+
+<BaseLayout title="Services" description="Services listed in their editorial order.">
+  <Container class="space-y-10 pb-16">
+    <h1 class="text-4xl font-bold">Services</h1>
+    <ol class="space-y-6">
+      {
+        services.map((service) => (
+          <li>
+            <h2 class="text-2xl font-semibold">{service.data.title}</h2>
+            <p>{service.data.summary}</p>
+          </li>
+        ))
+      }
+    </ol>
+    <section aria-labelledby="announcements">
+      <h2 id="announcements" class="text-2xl font-semibold">Announcements</h2>
+      {
+        announcements.length > 0 ? (
+          <ul>
+            {announcements.map((announcement) => (
+              <li>{announcement.data.title}</li>
+            ))}
+          </ul>
+        ) : (
+          <p>No announcements yet.</p>
+        )
+      }
+    </section>
+  </Container>
+</BaseLayout>

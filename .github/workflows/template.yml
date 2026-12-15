@@ -11,6 +11,8 @@ on:
       - scripts/verify-template*.ts
       - scripts/verify-consumer-lock.ts
       - scripts/test-template.test.ts
+      - scripts/test-collection-validation.ts
+      - fixtures/collection-validation/**
       - .github/workflows/template.yml
       - package.json
       - package-lock.json
@@ -26,6 +28,8 @@ on:
       - scripts/verify-template*.ts
       - scripts/verify-consumer-lock.ts
       - scripts/test-template.test.ts
+      - scripts/test-collection-validation.ts
+      - fixtures/collection-validation/**
       - .github/workflows/template.yml
       - package.json
       - package-lock.json
@@ -300,6 +304,22 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Exercise edited template
         run: npm run test:template:customization
+  collections:
+    name: Template collection validation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-project
+        with:
+          node-version: 26.x
+          working-directory: .
+          cache-dependency-path: package-lock.json
+      - name: Build valid and invalid collection fixtures
+        run: npm run test:template:collections
   previews:
     name: Template preview isolation
     runs-on: ubuntu-latest

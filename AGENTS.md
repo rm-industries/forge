@@ -16,7 +16,9 @@ repository root:
 
 - **Template changes:** `npm run verify:template` and
   `npm run test:template:customization`. Run `npm run test:template:previews`
-  for changes to preview servers, Playwright, or Lighthouse.
+  for changes to preview servers, Playwright, or Lighthouse, and
+  `npm run test:template:collections` for changes to content collections or the
+  collection validation example.
 - **Generator changes:** `npm run verify:package --workspace @rm-industries/create-forge`
   and `npm run test:generator:e2e`. Run these checks for template changes that
   affect what the generator ships or scaffolds.

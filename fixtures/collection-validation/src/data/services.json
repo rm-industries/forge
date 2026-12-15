@@ -1,0 +1,20 @@
+[
+  {
+    "id": "launch-support",
+    "title": "Launch support",
+    "summary": "Check the release, monitor the first week and fix what visitors report.",
+    "order": 3
+  },
+  {
+    "id": "discovery-workshop",
+    "title": "Discovery workshop",
+    "summary": "Agree on goals, audiences and the pages the site needs.",
+    "order": 1
+  },
+  {
+    "id": "content-audit",
+    "title": "Content audit",
+    "summary": "Review existing copy and decide what to keep, rewrite or retire.",
+    "order": 2
+  }
+]
