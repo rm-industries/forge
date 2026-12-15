@@ -1,8 +1,8 @@
 {
   "ci": {
     "collect": {
-      "startServerCommand": "npm run preview -- --host 127.0.0.1",
-      "startServerReadyPattern": "Local",
+      "startServerCommand": "node scripts/preview-server.ts",
+      "startServerReadyPattern": "Preview ready",
       "startServerReadyTimeout": 30000,
       "numberOfRuns": 3
     },

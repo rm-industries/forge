@@ -118,7 +118,7 @@ template-browser:
   script:
     - tar -xzf "$CI_PROJECT_DIR/.ci-template/build.tgz" -C /tmp/forge-template
     - npx playwright install --with-deps chromium firefox webkit
-    - npm run test:e2e
+    - npm run test:e2e:prebuilt
   artifacts:
     when: always
     expire_in: 7 days
@@ -140,7 +140,7 @@ template-lighthouse:
     - npx playwright install --with-deps chromium
     - export CHROME_PATH="$(node --input-type=module -e 'import { chromium } from "@playwright/test";
       process.stdout.write(chromium.executablePath());')"
-    - npm run lighthouse:ci
+    - npm run lighthouse:ci:prebuilt
   artifacts:
     when: always
     expire_in: 7 days
@@ -150,3 +150,7 @@ template-customization:
   extends: .template
   script:
     - npm run test:template:customization
+template-previews:
+  extends: .template
+  script:
+    - npm run test:template:previews

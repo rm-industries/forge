@@ -94,42 +94,51 @@ and verify the public file over HTTPS.
 The remainder of this README is the complete command and implementation
 reference.
 
-| Command                  | Purpose                                                          |
-| ------------------------ | ---------------------------------------------------------------- |
-| `npm run dev`            | Start Astro's local development server.                          |
-| `npm run build`          | Create the production site in `dist/`.                           |
-| `npm run validate:build` | Validate required output and scan generated text.                |
-| `npm run preview`        | Serve the production build locally. Run `build` first.           |
-| `npm run typecheck`      | Validate TypeScript, Astro components, content, and diagnostics. |
-| `npm run astro:check`    | Run the same Astro diagnostics directly.                         |
-| `npm run format`         | Check formatting with Oxfmt.                                     |
-| `npm run format:fix`     | Apply Oxfmt formatting.                                          |
-| `npm run lint`           | Run code, CSS, Markdown, and spelling checks.                    |
-| `npm run lint:code`      | Check JavaScript and TypeScript with Oxlint.                     |
-| `npm run lint:css`       | Check CSS with Stylelint.                                        |
-| `npm run lint:markdown`  | Check Markdown with Markdownlint.                                |
-| `npm run spellcheck`     | Check repository text with cspell.                               |
-| `npm run audit:unused`   | Detect unused files, exports, and dependencies with Knip.        |
-| `npm run lighthouse:ci`  | Enforce Lighthouse scores against an existing build.             |
-| `npm test`               | Run the `test:unit` command.                                     |
-| `npm run test:unit`      | Run deterministic TypeScript unit tests with Vitest.             |
-| `npm run test:a11y`      | Run focused Playwright and axe accessibility checks.             |
-| `npm run test:coverage`  | Run unit tests and enforce V8 coverage thresholds.               |
-| `npm run test:e2e`       | Run browser and accessibility tests with Playwright.             |
-| `npm run audit`          | Reject unapproved high-severity dependency vulnerabilities.      |
-| `npm run quality:static` | Run every static-quality and dependency audit.                   |
-| `npm run quality:core`   | Run static checks, coverage tests, build, and output validation. |
-| `npm run quality`        | Run the complete generated-project quality pipeline.             |
+| Command                          | Purpose                                                          |
+| -------------------------------- | ---------------------------------------------------------------- |
+| `npm run dev`                    | Start Astro's local development server.                          |
+| `npm run build`                  | Create the production site in `dist/`.                           |
+| `npm run validate:build`         | Validate required output and scan generated text.                |
+| `npm run preview`                | Serve the production build locally. Run `build` first.           |
+| `npm run typecheck`              | Validate TypeScript, Astro components, content, and diagnostics. |
+| `npm run astro:check`            | Run the same Astro diagnostics directly.                         |
+| `npm run format`                 | Check formatting with Oxfmt.                                     |
+| `npm run format:fix`             | Apply Oxfmt formatting.                                          |
+| `npm run lint`                   | Run code, CSS, Markdown, and spelling checks.                    |
+| `npm run lint:code`              | Check JavaScript and TypeScript with Oxlint.                     |
+| `npm run lint:css`               | Check CSS with Stylelint.                                        |
+| `npm run lint:markdown`          | Check Markdown with Markdownlint.                                |
+| `npm run spellcheck`             | Check repository text with cspell.                               |
+| `npm run audit:unused`           | Detect unused files, exports, and dependencies with Knip.        |
+| `npm run lighthouse:ci`          | Build, then enforce Lighthouse budgets on the fresh build.       |
+| `npm run lighthouse:ci:prebuilt` | Enforce Lighthouse budgets on the existing `dist/` build.        |
+| `npm test`                       | Run the `test:unit` command.                                     |
+| `npm run test:unit`              | Run deterministic TypeScript unit tests with Vitest.             |
+| `npm run test:a11y`              | Build, then run focused Playwright and axe accessibility checks. |
+| `npm run test:coverage`          | Run unit tests and enforce V8 coverage thresholds.               |
+| `npm run test:e2e`               | Build, then run browser and accessibility tests with Playwright. |
+| `npm run test:e2e:prebuilt`      | Run the Playwright suite against the existing `dist/` build.     |
+| `npm run audit`                  | Reject unapproved high-severity dependency vulnerabilities.      |
+| `npm run quality:static`         | Run every static-quality and dependency audit.                   |
+| `npm run quality:core`           | Run static checks, coverage tests, build, and output validation. |
+| `npm run quality`                | Run the complete generated-project quality pipeline.             |
 
 During development, run `npm run dev`. Before committing, run
 `npm run quality`. It runs static validation and dependency auditing, unit tests
 with coverage thresholds, a production build and generated-output validation,
 the complete Playwright and axe suite, and Lighthouse budgets in that order.
 Each stage is joined with `&&`, so the command stops immediately and returns a
-non-zero status when any stage fails. Browser tests and Lighthouse start from
-their own production build so they remain independently runnable and cannot
-accidentally inspect stale output. Both use Astro's preview server and derive
-any deployment base path from the configured canonical site URL.
+non-zero status when any stage fails. Browser tests and Lighthouse use Astro's
+preview server and derive any deployment base path from the configured canonical
+site URL.
+
+Standalone `npm run test:e2e`, `npm run test:a11y` and `npm run lighthouse:ci`
+build the site first, so they work from a clean checkout and always check your
+latest edit. A failed build stops them before anything is served or audited.
+Checks that require a prebuilt artifact end in `:prebuilt`:
+`npm run test:e2e:prebuilt` and `npm run lighthouse:ci:prebuilt` test the
+existing `dist/` without rebuilding or changing it. `npm run quality` and the
+generated CI jobs use them to check the build they already produced.
 
 The complete command is intentionally high cost. Use `npm run quality:static`
 for the quickest source-only feedback or `npm run quality:core` for every check
@@ -472,7 +481,7 @@ with a reviewed published plugin version and a regenerated registry-only lockfil
 Your tests and scripts are owned source. Browser accessibility checks discover
 public pages from the production build, so replace example articles, About routes
 and theme colors freely. Run `npm test`, `npm run build`, `npm run validate:build`
-and `npm run test:e2e` after editing. Install Playwright browsers first when needed.
+and `npm run test:e2e:prebuilt` after editing. Install Playwright browsers first when needed.
 Lighthouse audits the current internal links in `site.navigation`; include routes
 that represent your important page types and keep performance/accessibility budgets
 appropriate to your product.
@@ -499,6 +508,8 @@ WebKit. Lighthouse runs on pushes, weekly and manual runs, so a selected deploym
 still waits for budget validation before publishing. Pull requests avoid repeating
 that expensive audit immediately before the merge push. Local `npm run test:e2e`
 still runs all three browsers; `npm run lighthouse:ci` remains available locally.
+CI browser and Lighthouse jobs download the build job's `dist/` artifact and run
+the `:prebuilt` commands, so they check that artifact without rebuilding it.
 
 GitHub's `Validation` result fails if selection or any necessary check fails,
 gets cancelled or unexpectedly skips. Require it after observing your own workflow
@@ -511,16 +522,34 @@ deployment and post-deployment smoke tests remain the publishing path.
 
 ## Isolated browser previews
 
-Build the site before running browser checks. Playwright asks Astro for the
-production deployment settings and owns a foreground preview server at
-`http://127.0.0.1:4321`, including the configured mount path. It does not reuse,
-stop, or replace a developer preview session. Choose another free local port
-when needed:
+`npm run test:e2e` and `npm run lighthouse:ci` build the site first; their
+`:prebuilt` variants check the existing `dist/`. Playwright and Lighthouse ask
+Astro for the production deployment settings and each start their own
+foreground preview server at `http://127.0.0.1:4321`, including the configured
+mount path. Both read the same `PLAYWRIGHT_PORT` setting to choose another
+local port:
 
 ```sh
 PLAYWRIGHT_PORT=5432 npm run test:e2e
+PLAYWRIGHT_PORT=5432 npm run lighthouse:ci
 ```
 
-The port must be an integer from 1 through 65535. Remote deployment smoke checks
+The port must be an integer from 1 through 65535; other values stop the check
+before a server starts. A check never reuses, stops, or replaces a server that
+already holds its port, and it never switches to another port. Instead, it
+fails and names the busy port. Stop the other server, such as a forgotten
+`npm run preview`, or rerun the check with a free `PLAYWRIGHT_PORT`. Each check
+releases its port when it finishes, whether it passes or fails.
+
+To run checks in parallel, for example in separate Git worktrees, give each
+worktree its own port. Run Playwright and Lighthouse in the same worktree one
+after the other, or give them different ports:
+
+```sh
+PLAYWRIGHT_PORT=4400 npm run test:e2e   # first worktree
+PLAYWRIGHT_PORT=4500 npm run test:e2e   # second worktree
+```
+
+Remote deployment smoke checks
 continue to use `DEPLOYMENT_URL` with HTTPS; they neither start a local preview
 nor rebuild the deployed artifact.
