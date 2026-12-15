@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
-import { lighthouseChromePath } from '../../../scripts/test-template.ts';
+import { lighthouseChromeEnv } from '../../../scripts/test-template.ts';
 
 const packageDirectory = resolve(import.meta.dirname, '..');
 const root = resolve(packageDirectory, '../..');
@@ -48,10 +48,14 @@ const showOnHomepage = (site: string, marker: string) => {
 const builtHomepage = (site: string) => readFileSync(join(site, 'dist/index.html'), 'utf8');
 const hashArtifact = (site: string) => {
   const hash = createHash('sha256');
-  for (const path of readdirSync(join(site, 'dist'), { recursive: true }).map(String).sort()) {
-    const file = join(site, 'dist', path);
+  const dist = join(site, 'dist');
+  const entries = readdirSync(dist, { recursive: true, withFileTypes: true })
+    .map((entry) => ({ entry, path: relative(dist, join(entry.parentPath, entry.name)) }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+  for (const { entry, path } of entries) {
     hash.update(path);
-    if (statSync(file).isFile()) hash.update(readFileSync(file));
+    // The directory entry's own type, so no separate stat can race the read.
+    if (entry.isFile()) hash.update(readFileSync(join(dist, path)));
   }
   return hash.digest('hex');
 };
@@ -143,7 +147,7 @@ try {
         'chromium',
       );
     }
-    process.env.CHROME_PATH = lighthouseChromePath(site);
+    Object.assign(process.env, lighthouseChromeEnv(site));
     assertBuildFreshness(site, starter);
   }
 } finally {

@@ -142,6 +142,14 @@ export const lighthouseChromePath = (site: string) =>
     { cwd: site, encoding: 'utf8' },
   );
 
+// Playwright's Chromium can't create its sandbox on Ubuntu runners (unprivileged user namespaces are restricted),
+// so Lighthouse launches it with the same flags as the GitLab Lighthouse jobs.
+const lighthouseChromeFlags = '--no-sandbox --disable-dev-shm-usage --disable-gpu';
+export const lighthouseChromeEnv = (site: string) => ({
+  CHROME_PATH: lighthouseChromePath(site),
+  LHCI_COLLECT__SETTINGS__CHROME_FLAGS: process.env.LHCI_COLLECT__SETTINGS__CHROME_FLAGS ?? lighthouseChromeFlags,
+});
+
 const listen = async (server: Server, port = 0, host = '127.0.0.1') => {
   await new Promise<void>((ready, reject) => {
     server.once('error', reject);
@@ -220,7 +228,7 @@ const preparePreviewSites = async (root: string) => {
   await writeFile(join(first.directory, 'tests/preview-probe.spec.ts'), previewProbe);
   await run(first.directory, ['install']);
   await run(first.directory, ['exec', '--', 'playwright', 'install', '--with-deps', 'chromium']);
-  const lighthouseEnv = { LHCI_COLLECT__NUMBER_OF_RUNS: '1', CHROME_PATH: lighthouseChromePath(first.directory) };
+  const lighthouseEnv = { LHCI_COLLECT__NUMBER_OF_RUNS: '1', ...lighthouseChromeEnv(first.directory) };
   await cp(first.directory, second.directory, { recursive: true, verbatimSymlinks: true });
   for (const { directory, env, name } of sites) {
     await expectNpmSuccess(directory, ['run', 'build'], env);
