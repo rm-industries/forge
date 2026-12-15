@@ -80,7 +80,7 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
     ["import { admin } from './scripts/admin';\n"],
     ["import { sveltiaFormatter } from './scripts/sveltia-formatter';\n"],
     ['cms, indexable', 'indexable'],
-    ['cms && admin, cms && sveltiaFormatter(), '],
+    ['    cms && admin,\n    cms && sveltiaFormatter(),\n'],
   ]);
   await edit('src/config/site.ts', [
     [/  navigation: \[\n[\s\S]*?^  \],/mu, "  navigation: [{ label: 'Home', href: '/' }],"],
@@ -132,13 +132,15 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
   await edit('scripts/run-lighthouse.test.ts', [["      'admin/index.html',\n"], ["url.includes('/admin/') || "]]);
   const coverageConfig = 'vitest.config.ts';
   await edit(coverageConfig, [["        'src/content.config.ts',\n"]]);
-  const coveragePath = join(directory, coverageConfig);
-  const formattedCoverage = await format(coveragePath, await readFile(coveragePath, 'utf8'), {
-    ...templateFormatting,
-    printWidth: 120,
-  });
-  if (formattedCoverage.errors.length) throw new Error('Cannot format minimal starter coverage configuration.');
-  await writeFile(coveragePath, formattedCoverage.code);
+  for (const config of [coverageConfig, 'astro.config.ts']) {
+    const path = join(directory, config);
+    const formatted = await format(path, await readFile(path, 'utf8'), {
+      ...templateFormatting,
+      printWidth: 120,
+    });
+    if (formatted.errors.length) throw new Error(`Cannot format minimal starter ${config}.`);
+    await writeFile(path, formatted.code);
+  }
   await edit('docs/github-pages.md', [
     [
       'assets, the RSS feed, the web manifest, and CMS branding use the same path.',

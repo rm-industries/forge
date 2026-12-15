@@ -14,7 +14,12 @@ const publicSite = normalizePublicSite(process.env.PUBLIC_SITE_URL ?? 'https://e
 
 export default defineConfig({
   base: publicSite.pathname,
-  integrations: [indexable && sitemap(), cms && admin, cms && sveltiaFormatter(), security && securityTxt(security)],
+  integrations: [
+    indexable && sitemap(),
+    cms && admin,
+    cms && sveltiaFormatter(),
+    ...(security === undefined ? [] : [securityTxt(security)]),
+  ],
   output: 'static',
   site: publicSite.href,
   trailingSlash: 'always',

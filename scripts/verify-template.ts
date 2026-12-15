@@ -173,7 +173,8 @@ const verifyTemplate = async () => {
     const outputs = await readdir(dist, { recursive: true });
     assert(!outputs.includes('admin'));
     for (const path of outputs) {
-      assert.doesNotMatch(path, /sitemap|sveltia|formatter|\.wasm$/iu);
+      assert.doesNotMatch(path, /sitemap|sveltia|formatter/iu);
+      assert(!path.toLowerCase().endsWith('.wasm'), path);
       if (path.endsWith('.js'))
         assert.doesNotMatch(await readFile(join(dist, path), 'utf8'), /sveltia|admin\/formatter/iu);
       if (!path.endsWith('.html')) continue;
