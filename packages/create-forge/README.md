@@ -211,7 +211,7 @@ token with Cloudflare Pages Edit permission scoped to the intended account. On
 GitHub, store these as secrets on the generated deployment environment and configure
 its branch restrictions. On GitLab, use masked, protected, environment-scoped variables
 for the deployment environment and protect its source branch. Do not expose the
-token to pull/merge requests or validation jobs. The smoke job needs no token.
+token to pull/merge requests or validation jobs. The smoke job does not need the Pages API token.
 
 Wrangler's bootstrap version range comes from create-forge's development dependencies,
 maintained by Forge's existing Dependabot configuration and captured during packaging.
@@ -262,8 +262,10 @@ public URL. Cloudflare environments need separate existing Direct Upload project
 GitLab Pages environments need distinct prefixes (one can use the root deployment).
 GitHub Pages supports one destination per repository.
 
-The project workflow validates once per branch. `PUBLIC_SITE_URL` selects that
-branch's canonical URL and build base path for build, browser and Lighthouse checks.
+GitHub branch names must be distinct ignoring case, including `main`.
+`PUBLIC_SITE_URL` selects the branch's canonical URL and build base path.
+Browser and Lighthouse checks use a production-like build. If either deployment
+flag is false, CI builds and validates a separate artifact for deployment.
 Deploy and smoke jobs are named by environment, use the validated artifact, and run
 only for their selected source branch on the primary CI. Pull/merge requests validate
 against their target branch's URL but do not deploy. Other branches use the first
@@ -277,6 +279,39 @@ Generated sites include deployment setup in their `README.md` with their selecte
 branches, primary CI, workflow locations and provider setup requirements. The guide
 records bootstrap choices; it is consumer-owned documentation, not retained Forge
 configuration. Update it alongside the YAML when changing deployment behavior.
+
+### Protect staging
+
+```sh
+npm create @rm-industries/forge website -- \
+  --ci-providers github --primary-ci github \
+  --deployment '{"name":"production","sourceBranch":"main","target":"cloudflare-pages","project":"example-live","url":"https://example.com"}' \
+  --deployment '{"name":"staging","sourceBranch":"dev","target":"cloudflare-pages","project":"example-stage","url":"https://stage.example.com","syncBranch":true,"smokeHeaders":{"CF-Access-Client-Id":"CF_ACCESS_ID","CF-Access-Client-Secret":"CF_ACCESS_SECRET"}}'
+```
+
+Forge selects the deployment named `production`, otherwise the one on `main`.
+If neither matches, all deployments use non-production defaults. This selection
+does not depend on argument order or query the remote default branch.
+
+- `indexable` and `cms` are independent booleans. Both default to true in
+  production and false elsewhere. Set `"indexable":true` for a public preview
+  or `"cms":false` to omit production admin and formatter assets. Enabling
+  staging CMS still edits the configured CMS branch, potentially production.
+  The minimal starter has no CMS.
+- `smokeHeaders` maps request headers to CI secret **names**. Provision the
+  Cloudflare Access service token separately and use the final HTTPS URL.
+  Use unique GitHub environment secrets only. Missing environment secrets
+  can fall back to repository or organization secrets with the same names.
+  On GitLab use masked, protected variables scoped to the exact environment.
+  Reserve the `CI_` prefix for predefined GitLab variables. Restrict
+  access to the deployment branch. Never paste credentials into the command.
+- `syncBranch` defaults to false. Enable it on a non-production deployment
+  with a separate production source and GitHub as primary CI. Allow Actions to
+  create pull requests. Production pushes open or reuse a sync PR into staging.
+  On GitLab, omit this option and open merge requests manually. Promote staging
+  to production with a merge commit, never a squash or rebase.
+
+For existing sites, follow the [manual upgrade guide](https://github.com/rm-industries/forge/blob/main/docs/upgrades.md#add-deployment-safeguards).
 
 ## Fresh dependency delivery
 

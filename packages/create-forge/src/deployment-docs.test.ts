@@ -16,6 +16,7 @@ const config = generationOptionsSchema.parse({
 test('documents native defaults and nested workflow ownership', () => {
   const guide = createDeploymentGuide(config);
   expect(guide).toContain('sourceBranch: main');
+  expect(guide).toContain('default Pages deployment uses production settings');
   expect(guide).toContain('target: github-pages');
   expect(guide).toContain('../.github/workflows/website-project.yml');
   expect(guide).toContain('GitHub Actions');
@@ -43,6 +44,8 @@ test('documents Cloudflare branch environments and credential scope', () => {
         sourceBranch: 'dev',
         target: 'cloudflare-pages',
         project: 'staging-site',
+        syncBranch: true,
+        smokeHeaders: { 'CF-Access-Client-Secret': 'STAGING_SECRET' },
         url: 'https://staging.example.com',
       },
     ],
@@ -50,6 +53,15 @@ test('documents Cloudflare branch environments and credential scope', () => {
   for (const expected of [
     'production-site',
     'staging-site',
+    'indexable: false',
+    'cms: false',
+    'CF-Access-Client-Secret: STAGING_SECRET',
+    'Cloudflare Access',
+    'repository or organization secret',
+    'separate deployment artifact',
+    'configured CMS branch',
+    'merge commit',
+    '../.github/workflows/website-sync.yml',
     'sourceBranch: dev',
     'PUBLIC_SITE_URL',
     'CLOUDFLARE_API_TOKEN',
@@ -76,6 +88,9 @@ test('explains persistent prefixed Pages and validation-only selection', () => {
     ],
   });
   expect(guide).toContain('Premium or Ultimate');
+  expect(guide).toContain('No production deployment');
+  expect(guide).toContain('environment-scoped');
+  expect(guide).toContain('manual merge request');
   expect(guide).toContain('never');
   expect(guide).toContain('../.gitlab/ci/website.yml');
   expect(createDeploymentGuide({ ...config, deployments: [] })).toContain('No deployment jobs');

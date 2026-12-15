@@ -4,7 +4,13 @@ import {
   installCloudflareTool,
   verifyCloudflareArtifact,
 } from './cloudflare.ts';
-import { resolveDeployments } from './deployment.ts';
+import {
+  deploymentBuildVariables,
+  deploymentPackageId,
+  productionDeployment,
+  resolveDeployments,
+  type ResolvedDeployment,
+} from './deployment.ts';
 import { githubRenewal, type CiGenerationOptions } from './generation-options.ts';
 import { createGithubExtras } from './github-extra.ts';
 import { planSchema, siteWork, type WorkPlan } from './model.ts';
@@ -15,22 +21,69 @@ import {
   type GithubStep,
   type GithubWorkflow,
 } from './schema.ts';
+import { smokeEnvironment } from './smoke.ts';
 
 export type ActionResolver = (action: string) => { ref: string; version?: string };
 const githubBranchFilterSpecialCharacterPattern = /[!+\\]/g;
 const onMain = "github.event_name == 'push' && github.ref == 'refs/heads/main'";
 
-export function createGithubWorkflows(
+export function createGithubWorkflows(config: CiGenerationOptions, pins: ActionResolver, plan: WorkPlan = siteWork) {
+  const deployments = resolveDeployments(config.deployments, config.primary);
+  const workflows = renderGithubWorkflows(
+    config,
+    pins,
+    planSchema.parse(plan),
+    deployments,
+    githubRenewal(config, deployments),
+  );
+  const targets = deployments.filter(({ syncBranch }) => syncBranch).map(({ sourceBranch }) => sourceBranch);
+  if (!targets.length) return workflows;
+  const branch = productionDeployment(deployments)!.sourceBranch;
+  const sync = githubWorkflowSchema.parse({
+    name: `${config.prefix ? `${config.prefix}: ` : ''}Sync production`,
+    on: { push: { branches: [branch.replace(githubBranchFilterSpecialCharacterPattern, '\\$&')] } },
+    permissions: {},
+    concurrency: { group: '${{ github.workflow_ref }}', 'cancel-in-progress': false },
+    jobs: {
+      sync: {
+        if: '${{ !github.event.deleted }}',
+        'runs-on': 'ubuntu-latest',
+        'timeout-minutes': 5,
+        permissions: { contents: 'read', 'pull-requests': 'write' },
+        strategy: { 'fail-fast': false, matrix: { target: targets } },
+        steps: [
+          {
+            name: 'Open a sync pull request if needed',
+            env: { GH_TOKEN: '${{ github.token }}', TARGET: '${{ matrix.target }}' },
+            shell: 'bash',
+            run: `repo="repos/$GITHUB_REPOSITORY"
+refs=$(jq -nr '($ENV.TARGET | @uri) + "..." + ($ENV.GITHUB_REF_NAME | @uri)')
+ahead=$(gh api "$repo/compare/$refs" --jq '.ahead_by')
+if [[ "$ahead" == 0 ]]; then exit 0; fi
+
+# An open pull request already tracks new commits on its head branch.
+open=$(gh api "$repo/pulls" --method GET -f state=open -f base="$TARGET" -f head="$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq 'length')
+if [[ "$open" != 0 ]]; then exit 0; fi
+
+gh api "$repo/pulls" --method POST -f base="$TARGET" -f head="$GITHUB_REF_NAME" -f title="Sync $GITHUB_REF_NAME into $TARGET" --jq '.html_url'`,
+          },
+        ],
+      },
+    },
+  });
+  return { ...workflows, sync };
+}
+
+function renderGithubWorkflows(
   config: CiGenerationOptions,
   pins: ActionResolver,
-  plan: WorkPlan = siteWork,
+  plan: WorkPlan,
+  deployments: ResolvedDeployment[],
+  renewal: ReturnType<typeof githubRenewal>,
 ): { project: GithubWorkflow; automation: GithubWorkflow; security: GithubWorkflow } {
-  plan = planSchema.parse(plan);
-  const deployments = resolveDeployments(config.deployments, config.primary);
-  const renewal = githubRenewal(config, deployments);
   const schedule = [{ cron: `${config.automationMinute} 6 * * 2` }, ...(renewal ? [{ cron: renewal.cron }] : [])];
   if (deployments.length > 1) {
-    const result = createGithubWorkflows({ ...config, deployments: [deployments[0]!] }, pins, plan);
+    const result = renderGithubWorkflows(config, pins, plan, [deployments[0]!], renewal);
     const project = result.project;
     project.on.schedule = schedule;
     delete project.jobs.deploy;
@@ -65,7 +118,9 @@ export function createGithubWorkflows(
         }
     }
     for (const deployment of deployments) {
-      const rendered = createGithubWorkflows({ ...config, deployments: [deployment] }, pins, plan).project!;
+      const rendered = renderGithubWorkflows(config, pins, plan, [deployment], renewal).project;
+      const packageId = deploymentPackageId(deployment);
+      if (rendered.jobs[packageId]) project.jobs[packageId] = rendered.jobs[packageId];
       if (rendered.jobs.deploy) {
         project.jobs[`deploy-${deployment.name}`] = rendered.jobs.deploy;
         const smoke = rendered.jobs['smoke-deployed']!;
@@ -88,11 +143,12 @@ export function createGithubWorkflows(
   const branchCondition = deployment
     ? `github.ref == 'refs/heads/${deployment.sourceBranch.replaceAll("'", "''")}'`
     : '';
-  const deployCondition = renewal
-    ? `${branchCondition} && (github.event_name == 'push' || (github.event_name == 'schedule' && github.event.schedule == '${renewal.cron}'))`
-    : deployment
-      ? `github.event_name == 'push' && ${branchCondition}`
-      : onMain;
+  const deployCondition =
+    renewal && renewal.deployment === deployment
+      ? `${branchCondition} && (github.event_name == 'push' || (github.event_name == 'schedule' && github.event.schedule == '${renewal.cron}'))`
+      : deployment
+        ? `github.event_name == 'push' && ${branchCondition}`
+        : onMain;
   const githubExtras = createGithubExtras(pins);
   const validationBranches = [...new Set(['main', ...(deployment ? [deployment.sourceBranch] : [])])].map((branch) =>
     branch.replace(githubBranchFilterSpecialCharacterPattern, '\\$&'),
@@ -232,8 +288,34 @@ NODE`,
     ],
   });
   // Deployment consumes this run's artifacts and never executes fork-controlled code with Pages credentials.
+  const variables = deployment && config.primary === 'github' && deploymentBuildVariables(deployment);
+  const packageId = variables ? deploymentPackageId(deployment!) : 'build';
+  const deployNeeds = Object.keys(plan);
+  if (variables) {
+    deployNeeds.push(packageId);
+    const steps: GithubStep[] = [
+      ...setup(config.nodeVersion),
+      { run: 'npm run build' },
+      { run: 'npm run validate:build' },
+    ];
+    if (!nativePages) {
+      const upload = artifact(['dist'], `${packageId}-dist`);
+      delete upload.if;
+      if ('uses' in upload) upload.with!['if-no-files-found'] = 'error';
+      steps.push(upload);
+    }
+    jobs[packageId] = {
+      name: `Build and validate ${deployment!.name}`,
+      'runs-on': 'ubuntu-latest',
+      permissions: { contents: 'read' },
+      if: deployCondition,
+      needs: ['build'],
+      env: variables,
+      steps,
+    };
+  }
   if (nativePages)
-    jobs.build!.steps.push({
+    jobs[packageId]!.steps.push({
       uses: pins('actions/upload-pages-artifact').ref,
       if: config.primary === 'github' && deployment ? deployCondition : false,
       with: {
@@ -243,7 +325,7 @@ NODE`,
     });
   for (const [id, extra] of Object.entries(nativePages ? githubExtras.pages : {})) {
     const job = structuredClone(extra);
-    if (id === 'deploy') job.needs = Object.keys(plan);
+    if (id === 'deploy') job.needs = deployNeeds;
     job.if = config.primary === 'github' && deployment ? deployCondition : false;
     if (id === 'deploy' && config.deployments !== undefined && deployment) job.environment!.name = deployment.name;
     if (id === 'deploy' && deployment?.url) job.environment!.url = deployment.url;
@@ -260,7 +342,7 @@ NODE`,
     const enabled = config.primary === 'github' ? deployCondition : false;
     jobs.deploy = githubJobSchema.parse({
       name: 'Deploy Cloudflare Pages',
-      needs: Object.keys(plan),
+      needs: deployNeeds,
       if: enabled,
       'runs-on': 'ubuntu-latest',
       permissions: { contents: 'read' },
@@ -271,7 +353,7 @@ NODE`,
           uses: pins('actions/setup-node').ref,
           with: { 'node-version': config.nodeVersion, 'package-manager-cache': false },
         },
-        { uses: pins('actions/download-artifact').ref, with: { name: 'build-dist', path: path('dist') } },
+        { uses: pins('actions/download-artifact').ref, with: { name: `${packageId}-dist`, path: path('dist') } },
         { name: 'Verify validated artifact', run: verifyCloudflareArtifact },
         { name: 'Install locked project dependencies', run: installCloudflareTool },
         {
@@ -302,6 +384,13 @@ NODE`,
         step.with.path = step.with.path.split('\n').filter(Boolean).map(path).join('\n');
     }
     jobs['smoke-deployed'] = githubJobSchema.parse(smoke);
+  }
+  const smoke = jobs['smoke-deployed'];
+  if (smoke && deployment?.smokeHeaders && Object.keys(deployment.smokeHeaders).length) {
+    smoke.environment = { name: deployment.name };
+    smoke.steps = smoke.steps.filter((step) => !('uses' in step && step.uses.startsWith('actions/upload-artifact@')));
+    for (const step of smoke.steps)
+      if (step.env?.DEPLOYMENT_URL) Object.assign(step.env, smokeEnvironment(deployment.smokeHeaders, 'github'));
   }
   const base = (name: string): Omit<GithubWorkflow, 'jobs'> => ({
     name: `${config.prefix ? `${config.prefix}: ` : ''}${name}`,

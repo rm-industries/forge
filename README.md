@@ -18,6 +18,11 @@ and follow the reference matching the version you install.
 npm create @rm-industries/forge
 ```
 
+For [production and staging](docs/deployment.md#production-and-staging), repeat
+`--deployment` with separate branches. Staging omits the CMS and blocks indexing
+by default. Configure access gates separately and promote with merge commits.
+Existing sites can [adopt these safeguards by hand](docs/upgrades.md#add-deployment-safeguards).
+
 The create-forge 2.0 generator and repository tooling support Node.js `^22.23.4 || ^24.0.0 || ^26.0.0` and npm
 `^10.9.0 || ^11.0.0`.
 

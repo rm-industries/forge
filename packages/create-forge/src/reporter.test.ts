@@ -103,3 +103,17 @@ test('honors NO_COLOR even for a terminal', () => {
   expect(supportsColor({}, true)).toBe(true);
   expect(supportsColor({}, false)).toBe(false);
 });
+
+test('reports the production deployment or its absence', () => {
+  const site = { name: 'live', sourceBranch: 'main', target: 'github-pages' } as const;
+  const report = (sourceBranch: string) =>
+    formatCompletion({ ...options, deployments: [{ ...site, sourceBranch }] }, { destination: '.' });
+  expect(report('main')).toContain('Production deployment: live (main)');
+  expect(report('preview')).toContain('Production deployment: none');
+});
+
+test('warns when a preview CMS can edit production', () => {
+  const site = { name: 'preview', sourceBranch: 'dev', target: 'github-pages', cms: true } as const;
+  const report = formatCompletion({ ...options, deployments: [site] }, { destination: '.' });
+  expect(report).toContain('Warning: preview CMS writes to the configured branch, which may be production');
+});

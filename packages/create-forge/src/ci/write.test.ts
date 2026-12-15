@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { format } from 'oxfmt';
 import { expect, test } from 'vitest';
+import { parse } from 'yaml';
 
 import { generationOptionsSchema } from './generation-options.ts';
 import { writeCi } from './write.ts';
@@ -42,6 +43,71 @@ test('writes validated consumer YAML from ephemeral options and immutable pins',
       throw new Error('GitLab does not need action pins');
     });
     expect(Object.keys(gitlab)).toEqual(['.gitlab/ci/site.yml']);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('keeps staging flags as strings in both providers’ generated YAML', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'forge-ci-deploy-'));
+  try {
+    for (const primary of ['github', 'gitlab'] as const) {
+      const files = await writeCi(
+        { ...config, primary, deployments: [{ name: 'staging', sourceBranch: 'dev', target: `${primary}-pages` }] },
+        root,
+        (action) => ({ ref: `${action}@${'a'.repeat(40)}` }),
+      );
+      const variables =
+        primary === 'github'
+          ? parse(files['.github/workflows/site-project.yml']!).jobs['package-staging'].env
+          : parse(files['.gitlab/ci/site.yml']!)['package-staging'].variables;
+      expect(variables).toEqual({ FORGE_INDEXABLE: 'false', FORGE_CMS: 'false' });
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('writes a push-only sync workflow for opted-in destinations', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'forge-ci-sync-'));
+  try {
+    const files = await writeCi(
+      {
+        ...config,
+        deployments: [
+          {
+            name: 'preview',
+            sourceBranch: 'main',
+            target: 'cloudflare-pages',
+            project: 'preview',
+            url: 'https://preview.example.org',
+          },
+          { name: 'production', sourceBranch: '!release/v+1', target: 'github-pages', url: 'https://example.org' },
+          {
+            name: 'staging',
+            sourceBranch: "dev/it's#1",
+            target: 'cloudflare-pages',
+            project: 'stage',
+            url: 'https://stage.example.org',
+            syncBranch: true,
+          },
+        ],
+      },
+      root,
+      (action) => ({ ref: `${action}@${'a'.repeat(40)}` }),
+    );
+    const workflow = parse(files['.github/workflows/site-sync.yml']!);
+    expect(workflow.on).toEqual({ push: { branches: ['\\!release/v\\+1'] } });
+    expect(workflow.permissions).toEqual({});
+    const job = workflow.jobs.sync;
+    expect(job.permissions).toEqual({ contents: 'read', 'pull-requests': 'write' });
+    expect(job.strategy.matrix.target).toEqual(["dev/it's#1"]);
+    expect(job.steps).toHaveLength(1);
+    expect(job.steps[0].env).toEqual({ GH_TOKEN: '${{ github.token }}', TARGET: '${{ matrix.target }}' });
+    expect(job.steps[0].run).toContain('ahead_by');
+    expect(job.steps[0].run).toContain('state=open');
+    expect(job.steps[0].run).toContain('head="$GITHUB_REF_NAME"');
+    expect(job.steps[0].run).toContain('base="$TARGET"');
   } finally {
     await rm(root, { recursive: true, force: true });
   }

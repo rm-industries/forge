@@ -31,10 +31,48 @@ environments require unique names, branches and destinations. Configure custom
 domains with the provider before using them. No local command configures shared
 hosting permissions or authorizes production deployment.
 
+## Production and staging
+
+Use the [two-branch example](../packages/create-forge/README.md#protect-staging)
+to publish `dev` to staging and `main` to production. Forge selects the deployment
+named `production` first, then the deployment on `main`. Without either match,
+every deployment uses the staging defaults. Local and pull or merge request
+builds retain production behavior unless you explicitly set build flags.
+
+Only production defaults to `indexable: true` and `cms: true`. Override either
+boolean independently on each deployment. With indexing disabled, every HTML
+page has `noindex, nofollow`, robots.txt sets `Disallow: /`, and there is no
+sitemap, sitemap reference or JSON-LD. With CMS disabled, the default starter
+omits the admin route, editor configuration and formatter assets. **Enabling
+CMS on staging still writes to the configured CMS branch**, possibly production.
+
+Crawl directives cannot protect private content. Configure an access gate
+separately. For Cloudflare Access, authorize a service token and map
+`CF-Access-Client-Id` and `CF-Access-Client-Secret` in `smokeHeaders` to
+unique secret names. Store values only in GitHub environment secrets. If one
+is missing, GitHub can fall back to a repository or organization secret with
+the same name. On GitLab, use masked, protected variables scoped to that exact
+environment and avoid the `CI_` prefix. Restrict deployments to protected
+branches. Point checks at the final HTTPS URL. Protected checks send credentials
+only to that origin and suppress traces and screenshots.
+
+Review staging and promote `dev` into `main` with a **merge commit**. Never
+squash or rebase between these branches. Merge production fixes back into
+staging the same way. With GitHub as primary CI, set `"syncBranch":true` on
+staging and allow Actions to create pull requests. On production pushes,
+the workflow uses `GITHUB_TOKEN` with `contents: read` and `pull-requests: write`.
+It skips staging if it contains the production tip and otherwise opens or
+reuses a PR. Resolve conflicts manually. It never force-pushes or merges.
+GitLab users must omit this option and open merge requests manually.
+
+See [manual adoption](upgrades.md#add-deployment-safeguards) for existing sites.
+
 ## Validate and recover
 
 Deployment follows the applicable source, unit, build, browser/accessibility and
-Lighthouse gates. Build once and inspect the same artifact that is deployed.
+Lighthouse gates. Browser and Lighthouse checks use a production-like build.
+If either flag is false, inspect the separate artifact built and validated
+with the deployment flags.
 Pull requests validate without publishing. Check the deployment environment and
 smoke-test result after an authorized source-branch push.
 

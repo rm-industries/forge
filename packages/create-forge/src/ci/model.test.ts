@@ -576,7 +576,11 @@ test.each([
   expect(project.jobs['smoke-production']).toMatchObject({ if: condition, needs: ['deploy-production'] });
   const stagingCondition = "github.event_name == 'push' && github.ref == 'refs/heads/dev'";
   expect(project.jobs['deploy-staging']?.if).toBe(stagingCondition);
-  const upload = project.jobs.build!.steps.find(
+  const pagesBuild =
+    second.target === 'github-pages' && second.name === 'staging'
+      ? project.jobs['package-staging']
+      : project.jobs.build;
+  const upload = pagesBuild!.steps.find(
     (step) => 'uses' in step && step.uses.startsWith('actions/upload-pages-artifact@'),
   );
   expect(upload).toMatchObject({
@@ -603,4 +607,109 @@ test('omits renewal from fixed, secondary and staging-only deployment workflows'
     const { project } = createGithubWorkflows(options, pins);
     expect(project.on.schedule).toEqual([{ cron: '43 6 * * 2' }]);
   }
+});
+
+test('limits smoke secrets to the protected deployment and omits failure evidence', () => {
+  const selected = generationOptionsSchema.parse({
+    ...config,
+    deployments: [
+      {
+        name: 'production',
+        sourceBranch: 'main',
+        target: 'cloudflare-pages',
+        project: 'site',
+        url: 'https://example.com',
+      },
+      {
+        name: 'staging',
+        sourceBranch: 'dev',
+        target: 'cloudflare-pages',
+        project: 'preview',
+        url: 'https://preview.example.com',
+        smokeHeaders: { 'CF-Access-Client-Id': 'ACCESS_ID', 'CF-Access-Client-Secret': 'ACCESS_SECRET' },
+      },
+    ],
+  });
+  const github = createGithubWorkflows(selected, pins).project;
+  const gitlab = createGitlabPipeline({ ...selected, primary: 'gitlab' });
+  const smoke = github.jobs['smoke-staging']!;
+  expect(smoke.environment?.name).toBe('staging');
+  expect(smoke.steps.find((step) => step.env?.DEPLOYMENT_URL)?.env).toMatchObject({
+    FORGE_SMOKE_HEADERS: 'CF-Access-Client-Id,CF-Access-Client-Secret',
+    FORGE_SMOKE_SECRET_0: '${{ secrets.ACCESS_ID }}',
+    FORGE_SMOKE_SECRET_1: '${{ secrets.ACCESS_SECRET }}',
+  });
+  expect(JSON.stringify(smoke.steps)).not.toContain('upload-artifact');
+  expect(gitlab['smoke-staging']).toMatchObject({
+    environment: { name: 'staging', action: 'verify' },
+    variables: {
+      FORGE_SMOKE_HEADERS: 'CF-Access-Client-Id,CF-Access-Client-Secret',
+      FORGE_SMOKE_SECRET_0: '$ACCESS_ID',
+      FORGE_SMOKE_SECRET_1: '$ACCESS_SECRET',
+    },
+  });
+  expect(gitlab['smoke-staging']).not.toHaveProperty('artifacts');
+  for (const jobs of [github.jobs, gitlab]) {
+    const otherJobs = Object.entries(jobs).filter(([id]) => id !== 'smoke-staging');
+    expect(JSON.stringify(otherJobs)).not.toContain('ACCESS_SECRET');
+  }
+});
+
+test('builds and validates a separate GitHub deployment artifact without deployment credentials', () => {
+  const { project } = createGithubWorkflows(
+    {
+      ...config,
+      renewSecurityTxt: true,
+      deployments: [{ ...stagingCloudflare, sourceBranch: 'main', cms: true, syncBranch: true }, productionPages],
+    },
+    pins,
+  );
+  const packaging = project.jobs['package-staging']!;
+  expect(packaging).toMatchObject({
+    permissions: { contents: 'read' },
+    env: { FORGE_INDEXABLE: 'false', FORGE_CMS: 'true', PUBLIC_SITE_URL: stagingCloudflare.url },
+    if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+  });
+  expect(packaging.steps.filter((step) => 'run' in step).map((step) => step.run)).toEqual([
+    'npm ci',
+    'npm run build',
+    'npm run validate:build',
+  ]);
+  expect(project.jobs['deploy-staging']!.needs).toContain('package-staging');
+  expect(project.jobs['deploy-staging']!.steps).toContainEqual(
+    expect.objectContaining({ with: { name: 'package-staging-dist', path: 'website/dist' } }),
+  );
+  expect(project.jobs.build!.env).not.toHaveProperty('FORGE_INDEXABLE');
+  expect(project.jobs['package-production']).toBeUndefined();
+});
+
+test('GitLab deploys only the separately validated staging artifact', () => {
+  const pipeline = createGitlabPipeline({
+    ...config,
+    primary: 'gitlab',
+    deployments: [
+      { ...productionPages, target: 'gitlab-pages' },
+      { ...stagingCloudflare, indexable: true },
+    ],
+  });
+  expect(pipeline['package-staging']).toMatchObject({
+    variables: { FORGE_INDEXABLE: 'true', FORGE_CMS: 'false', PUBLIC_SITE_URL: stagingCloudflare.url },
+    script: ['npm run build', 'npm run validate:build'],
+    artifacts: { paths: ['website/dist'] },
+    rules: pipeline['deploy-staging']!.rules,
+  });
+  expect(pipeline['deploy-staging']!.needs?.filter((need) => need.artifacts)).toEqual([
+    { job: 'package-staging', artifacts: true },
+  ]);
+  expect(pipeline['deploy-production']!.needs?.filter((need) => need.artifacts)).toEqual([
+    { job: 'build', artifacts: true },
+  ]);
+});
+
+test('renews the main deployment when production is unnamed', () => {
+  const { project } = createGithubWorkflows(
+    { ...config, renewSecurityTxt: true, deployments: [{ ...productionPages, name: 'live', sourceBranch: 'main' }] },
+    pins,
+  );
+  expect(project.jobs.deploy!.if).toContain("github.event.schedule == '43 9 1 * *'");
 });
