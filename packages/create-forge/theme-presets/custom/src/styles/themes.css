@@ -1,0 +1,87 @@
+/*
+ * Site palettes, written as native daisyUI theme blocks (https://daisyui.com/docs/themes/).
+ *
+ * neutral-light is the default palette and neutral-dark follows an operating-system dark
+ * preference. To replace one, design a theme at https://daisyui.com/theme-generator/, copy its
+ * CSS, and paste it over the matching block. Then:
+ *
+ * - restore that block's name, default, prefersdark, and color-scheme lines (or update the
+ *   matching entry in src/themes/site-theme.ts; avoid daisyUI's built-in names such as light
+ *   and dark, which merge their tokens into yours);
+ * - set that entry's browserColor in src/themes/site-theme.ts to the hex equivalent of the
+ *   block's --color-base-100 (browsers do not reliably accept oklch in theme-color metadata);
+ * - run npm run format:fix, then npm run test:unit, npm run test:e2e, and
+ *   npm run lighthouse:ci to confirm the metadata, contrast, and focus checks still pass.
+ */
+
+/* stylelint-disable hue-degree-notation, custom-property-empty-line-before -- accept daisyUI theme generator output as pasted */
+
+@plugin 'daisyui/theme' {
+  name: 'neutral-light';
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+  --color-base-100: oklch(98.5% 0.002 247);
+  --color-base-200: oklch(96% 0.004 247);
+  --color-base-300: oklch(91.5% 0.006 247);
+  --color-base-content: oklch(24% 0.012 255);
+  --color-primary: oklch(45% 0.13 258);
+  --color-primary-content: oklch(98.5% 0.004 258);
+  --color-secondary: oklch(42% 0.03 255);
+  --color-secondary-content: oklch(98.5% 0.003 255);
+  --color-accent: oklch(46% 0.08 195);
+  --color-accent-content: oklch(98.5% 0.006 195);
+  --color-neutral: oklch(29% 0.012 255);
+  --color-neutral-content: oklch(96% 0.004 255);
+  --color-info: oklch(46% 0.12 240);
+  --color-info-content: oklch(98.5% 0.006 240);
+  --color-success: oklch(45% 0.1 150);
+  --color-success-content: oklch(98.5% 0.01 150);
+  --color-warning: oklch(82% 0.14 80);
+  --color-warning-content: oklch(27% 0.05 60);
+  --color-error: oklch(50% 0.18 27);
+  --color-error-content: oklch(98.5% 0.008 27);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.375rem;
+  --radius-box: 0.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin 'daisyui/theme' {
+  name: 'neutral-dark';
+  default: false;
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: oklch(21% 0.008 260);
+  --color-base-200: oklch(25% 0.009 260);
+  --color-base-300: oklch(30% 0.01 260);
+  --color-base-content: oklch(93% 0.006 255);
+  --color-primary: oklch(76% 0.11 255);
+  --color-primary-content: oklch(21% 0.03 258);
+  --color-secondary: oklch(80% 0.025 255);
+  --color-secondary-content: oklch(22% 0.012 255);
+  --color-accent: oklch(79% 0.1 190);
+  --color-accent-content: oklch(21% 0.03 195);
+  --color-neutral: oklch(36% 0.012 260);
+  --color-neutral-content: oklch(94% 0.005 255);
+  --color-info: oklch(77% 0.1 235);
+  --color-info-content: oklch(21% 0.03 240);
+  --color-success: oklch(78% 0.13 150);
+  --color-success-content: oklch(21% 0.03 150);
+  --color-warning: oklch(84% 0.13 80);
+  --color-warning-content: oklch(23% 0.04 60);
+  --color-error: oklch(73% 0.15 25);
+  --color-error-content: oklch(20% 0.03 25);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.375rem;
+  --radius-box: 0.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}

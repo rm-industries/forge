@@ -1,6 +1,7 @@
 import type { GeneratorOptions } from './options';
 import { catppuccinPreset } from './theme-setup/catppuccin.ts';
-import { type ThemePreset, type ThemeSetup, UnsupportedThemeSetupError } from './theme-setup/shared.ts';
+import { customPreset } from './theme-setup/custom.ts';
+import type { ThemePreset, ThemeSetup } from './theme-setup/shared.ts';
 
 export { editProjectFile, type ColorScheme, type ThemeName, type ThemeSetup } from './theme-setup/shared.ts';
 
@@ -14,7 +15,7 @@ const presetFor = (setup: ThemeSetup): ThemePreset => {
     case 'catppuccin':
       return catppuccinPreset;
     case 'custom':
-      throw new UnsupportedThemeSetupError(setup);
+      return customPreset;
   }
 };
 

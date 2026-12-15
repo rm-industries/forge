@@ -126,7 +126,15 @@ selections. `light` ships only Latte and `dark` only Mocha.
 
 ### Custom preset
 
-Custom palettes are not available yet.
+`--theme custom` ships two independently designed neutral palettes,
+`neutral-light` and `neutral-dark`, as native
+[daisyUI theme](https://daisyui.com/docs/themes/) blocks in one editable
+`src/styles/themes.css`. The project has no Catppuccin files, dependencies or
+guidance. To change colors later, paste CSS from the
+[daisyUI theme generator](https://daisyui.com/theme-generator/) over a block and
+update that palette's browser color in `src/themes/site-theme.ts`; no Forge
+command is needed. Custom palettes currently support only the `system` color
+scheme.
 
 ## Minimal starter
 

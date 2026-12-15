@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { lighthouseChromeEnv } from '../../../scripts/test-template.ts';
+import { verifyCustomPaletteReplacement } from './theme-sites/custom.ts';
 
 type ThemeSite = {
   /** Unique site directory name. */
@@ -27,6 +28,13 @@ const sites: ThemeSite[] = [
     name: 'catppuccin-system-minimal',
     starter: 'minimal',
     args: ['--theme', 'catppuccin', '--color-scheme', 'system'],
+  },
+  {
+    name: 'custom-system-default',
+    starter: 'default',
+    args: ['--theme', 'custom'],
+    lighthouse: true,
+    verify: verifyCustomPaletteReplacement,
   },
 ];
 

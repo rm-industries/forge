@@ -241,6 +241,11 @@ pass its own `tests/theme.spec.ts` and `tests/accessibility.spec.ts` in
 Chromium. Sites cover:
 
 - Catppuccin: the system setup on the minimal starter.
+- Custom: the system setup on the default starter, which also passes its static
+  checks, unit coverage and Lighthouse. It then pastes daisyUI theme generator
+  CSS over the default palette, rebuilds and checks the new rendered colors, that
+  the settings test names the browser color to update, and that the theme spec
+  passes after that edit.
 
 The packed generator test builds every theme setup for both starters without a
 browser. GitHub runs this check in the primary generator runtime.

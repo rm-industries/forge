@@ -5,13 +5,14 @@ import { promisify } from 'node:util';
 
 import { validateInternalLinks } from '../../../scripts/validate-documentation.ts';
 import { catppuccinEntries } from './theme-matrix/catppuccin.ts';
+import { customEntries } from './theme-matrix/custom.ts';
 import type { ThemeMatrixEntry } from './theme-matrix/types.ts';
 
 const execute = promisify(execFile);
 const run = (executable: string, cwd: string, args: string[]) =>
   execute(executable, args, { cwd, maxBuffer: 10 * 1024 * 1024 });
 
-export const themeMatrixEntries: ThemeMatrixEntry[] = [...catppuccinEntries];
+export const themeMatrixEntries: ThemeMatrixEntry[] = [...catppuccinEntries, ...customEntries];
 
 const metaPattern = /<meta name="(theme-color|color-scheme)"([^>]*)>/gu;
 const attributePattern = /(content|media)="([^"]*)"/gu;

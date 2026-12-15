@@ -112,6 +112,20 @@ try {
   await access(
     join(fixtureDirectory, 'node_modules', '@rm-industries', 'create-forge', 'dist', 'template', '.editorconfig'),
   );
+  await access(
+    join(
+      fixtureDirectory,
+      'node_modules',
+      '@rm-industries',
+      'create-forge',
+      'dist',
+      'theme-presets',
+      'custom',
+      'src',
+      'styles',
+      'themes.css',
+    ),
+  );
   try {
     await access(
       join(fixtureDirectory, 'node_modules', '@rm-industries', 'create-forge', 'dist', 'template', 'package-lock.json'),
