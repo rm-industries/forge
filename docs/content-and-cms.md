@@ -304,6 +304,14 @@ const announcements = await getCollection('announcements');
 ---
 ```
 
+These checks run only because this page is prerendered and every static build
+renders it. If you delete the page, add `export const prerender = false` to it,
+or switch the site to `output: 'server'` when adding an adapter, the build no
+longer runs the checks and an empty or inconsistent collection passes without an
+error. Keep each required collection's check in a prerendered page that the site
+always has, usually the page that lists the collection, and move the check to
+another prerendered page before removing or converting that one.
+
 Test the rules with a few known entries, including a duplicate order and an
 empty list, as in [Test collection code with Vitest](#test-collection-code-with-vitest),
 so the 100% coverage thresholds still pass. The build then fails
@@ -325,15 +333,16 @@ in the starter's `^7.4.0` range when this example was verified. Recheck them
 after upgrading Astro. The last column shows the result without the collection
 rules above.
 
-| Problem in the content                                        | Without collection rules                                |
-| ------------------------------------------------------------- | ------------------------------------------------------- |
-| Malformed JSON or YAML, or a custom `parser` throws           | The build fails and names the file.                     |
-| An entry does not match the schema                            | The build fails and names the entry and field.          |
-| The `file()` source is missing                                | Astro logs an error; the build passes with no entries.  |
-| The file holds `[]` or a value that is not an array or object | Astro logs a message; the build passes with no entries. |
-| An item has no `id` or `slug`                                 | Astro logs an error and skips that item.                |
-| Two entries share an `order` value                            | The build passes.                                       |
-| The `glob()` directory is empty or missing                    | Astro logs a warning; the build passes with no entries. |
+| Problem in the content                               | Without collection rules                                |
+| ---------------------------------------------------- | ------------------------------------------------------- |
+| Malformed JSON or YAML, or a custom `parser` throws  | The build fails and names the file.                     |
+| An entry does not match the schema                   | The build fails and names the entry and field.          |
+| The `file()` source is missing                       | Astro logs an error; the build passes with no entries.  |
+| The file holds `[]`, a number, a string or a boolean | Astro logs a message; the build passes with no entries. |
+| The file holds `null`                                | The build fails without naming the file or collection.  |
+| An item has no `id` or `slug`                        | Astro logs an error and skips that item.                |
+| Two entries share an `order` value                   | The build passes.                                       |
+| The `glob()` directory is empty or missing           | Astro logs a warning; the build passes with no entries. |
 
 Astro 7.4 only logged a parse error and built the collection without entries.
 `requireEntries` turns that case into a failed build as well. It cannot notice a

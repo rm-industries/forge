@@ -18,6 +18,8 @@ export default defineConfig({
     'lighthouseci',
     'Macchiato',
     'prefersdark',
+    'prerender',
+    'prerendered',
     'Sveltia',
     'unreviewed',
     'vite',
