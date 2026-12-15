@@ -64,15 +64,6 @@ describe.each(['default', 'minimal'] as const)('Catppuccin system setup for the 
   });
 });
 
-describe('unfinished presets', () => {
-  test.each([
-    { theme: 'custom', colorScheme: 'light' },
-    { theme: 'custom', colorScheme: 'dark' },
-  ] as const)('rejects %j before any file is copied', (setup) => {
-    expect(() => themeExclusions(setup)).toThrow('is not yet supported');
-  });
-});
-
 describe('project file edits', () => {
   test('replaces each fragment in order', async () => {
     const path = join(fixture, 'edit.md');

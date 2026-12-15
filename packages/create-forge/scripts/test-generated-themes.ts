@@ -7,7 +7,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { lighthouseChromeEnv } from '../../../scripts/test-template.ts';
-import { verifyCustomPaletteReplacement } from './theme-sites/custom.ts';
+import {
+  verifyCustomPaletteReplacement,
+  verifyCustomSchemeAddition,
+  verifyCustomSchemeRemoval,
+} from './theme-sites/custom.ts';
 
 type ThemeSite = {
   /** Unique site directory name. */
@@ -31,7 +35,22 @@ const sites: ThemeSite[] = [
     starter: 'default',
     args: ['--theme', 'custom'],
     lighthouse: true,
-    verify: verifyCustomPaletteReplacement,
+    verify: (site, context) => {
+      verifyCustomPaletteReplacement(site, context);
+      verifyCustomSchemeRemoval(site, context);
+    },
+  },
+  {
+    name: 'custom-light-minimal',
+    starter: 'minimal',
+    args: ['--theme', 'custom', '--color-scheme', 'light'],
+    verify: verifyCustomSchemeAddition('light'),
+  },
+  {
+    name: 'custom-dark-default',
+    starter: 'default',
+    args: ['--theme', 'custom', '--color-scheme', 'dark'],
+    verify: verifyCustomSchemeAddition('dark'),
   },
 ];
 

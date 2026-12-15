@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
 import { copyMinimalTemplate } from '../../scripts/copy-minimal-template.ts';
 import { applyThemeSetup, resolveThemeSetup, themeExclusions } from '../theme-setup';
+import { customDocs } from './custom-docs.ts';
 
 const defaults = fileURLToPath(new URL('../../../../templates/default', import.meta.url));
 const palettes = fileURLToPath(new URL('../../theme-presets/custom/src/styles/themes.css', import.meta.url));
@@ -115,6 +116,82 @@ test('describes the custom palettes in the default starter README', async () => 
   expect(readme).toContain('either documented `data-theme` value');
 });
 
-test.each(['light', 'dark'] as const)('still rejects the custom %s color scheme', (colorScheme) => {
-  expect(() => themeExclusions({ theme: 'custom', colorScheme })).toThrow('is not yet supported');
+/** Copies a packaged starter without the excluded files, as materialization does, then applies the setup. */
+const generate = async (starter: 'default' | 'minimal', colorScheme: 'light' | 'dark') => {
+  const setup = resolveThemeSetup({ theme: 'custom', colorScheme });
+  const source = join(fixture, starter === 'default' ? 'packaged' : 'packaged-minimal');
+  const excluded = new Set(themeExclusions(setup).map((path) => join(source, path)));
+  const project = await mkdtemp(join(fixture, `${starter}-${colorScheme}-`));
+  await cp(source, project, { recursive: true, filter: (path) => !excluded.has(path) });
+  await applyThemeSetup(project, setup);
+  return project;
+};
+
+const fixedSetups = [
+  { colorScheme: 'light', kept: 'neutral-light', removed: 'neutral-dark', browserColor: '#f9fafb' },
+  { colorScheme: 'dark', kept: 'neutral-dark', removed: 'neutral-light', browserColor: '#16181c' },
+] as const;
+
+describe.each(['default', 'minimal'] as const)('custom fixed setups for the %s starter', (starter) => {
+  describe.each(fixedSetups)('$colorScheme only', ({ colorScheme, kept, removed, browserColor }) => {
+    let project: string;
+    beforeAll(async () => {
+      project = await generate(starter, colorScheme);
+    });
+    const text = (path: string) => readFile(join(project, path), 'utf8');
+
+    test('ships only the selected palette as the default with no dark preference', async () => {
+      const css = await text('src/styles/themes.css');
+      expect([...css.matchAll(/name: '([\w-]+)';/gu)].map(([, name]) => name)).toEqual([kept]);
+      expect(css).toContain(
+        `name: '${kept}';\n  default: true;\n  prefersdark: false;\n  color-scheme: ${colorScheme};`,
+      );
+      expect(css).not.toContain(removed);
+      expect(await text('src/styles/global.css')).toContain("@import './print.css';\n@import './themes.css';\n");
+    });
+
+    test('lists the palette as the only supported theme', async () => {
+      const settings = await text('src/themes/site-theme.ts');
+      expect(settings).toContain(`{ name: '${kept}', colorScheme: '${colorScheme}', browserColor: '${browserColor}' }`);
+      expect(settings).not.toContain(removed);
+    });
+
+    test('omits every Catppuccin file, dependency, and word', async () => {
+      const files = await readdir(project, { recursive: true, withFileTypes: true });
+      const offending: string[] = [];
+      for (const entry of files.filter((file) => file.isFile())) {
+        const path = join(entry.parentPath, entry.name);
+        if (catppuccin.test(`${path.slice(project.length)}\n${await readFile(path, 'utf8')}`))
+          offending.push(path.slice(project.length));
+      }
+      expect(offending).toEqual([]);
+    });
+
+    test('tailors the guide, agent instructions, and checklist to the fixed scheme', async () => {
+      const guide = await text('docs/guides/themes-and-accessibility.md');
+      for (const phrase of [
+        '## Choose a theme',
+        '## Change colors or add a theme',
+        `The site is ${colorScheme}-only`,
+        '[daisyUI theme generator](https://daisyui.com/theme-generator/)',
+        '`browserColor`',
+        'To follow the operating-system preference',
+        'shared primitive.\n\n## Check theme changes',
+      ])
+        expect(guide).toContain(phrase);
+      expect(await text('AGENTS.md')).toContain(`The site is ${colorScheme}-only`);
+      expect(await text('docs/accessibility-checklist.md')).toContain(`in the ${colorScheme}-only palette.`);
+    });
+
+    test.runIf(starter === 'default')('tailors the README theme sections', async () => {
+      const readme = await text('README.md');
+      expect(readme).toContain(`The site is ${colorScheme}-only`);
+      expect(readme).toContain(`uses one ${colorScheme} palette in every operating-system preference`);
+    });
+  });
+});
+
+test.each(['system', 'light', 'dark'] as const)('keeps the %s Markdown within the line-length limit', (colorScheme) => {
+  const text = Object.values(customDocs(colorScheme)).join('\n');
+  expect(text.split('\n').filter((line) => line.length > 120)).toEqual([]);
 });

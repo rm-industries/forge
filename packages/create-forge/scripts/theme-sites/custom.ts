@@ -1,3 +1,4 @@
+// cspell:ignore mytheme
 // Custom-preset checks for scripts/test-generated-themes.ts, run after a generated site's own specs pass.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -127,4 +128,137 @@ export const verifyCustomPaletteReplacement = (site: string, { expectPass, siteS
     siteScript(site, 'test:e2e:prebuilt', ['--project=chromium', 'tests/theme.spec.ts']),
     'updated theme spec',
   );
+};
+
+const shippedPalettes = readFileSync(
+  new URL('../../theme-presets/custom/src/styles/themes.css', import.meta.url),
+  'utf8',
+);
+const shippedBlock = (name: string) => {
+  const block = new RegExp(`@plugin 'daisyui/theme' \\{\\n  name: '${name}';[\\s\\S]*?\\n\\}\\n`, 'u').exec(
+    shippedPalettes,
+  )?.[0];
+  assert(block, `theme-presets/custom has no ${name} block`);
+  return block;
+};
+
+/** One of Forge's accessible neutral palettes as the daisyUI theme generator exports it: default name and flags. */
+const generatorExport = (name: string) =>
+  shippedBlock(name)
+    .replace("@plugin 'daisyui/theme'", '@plugin "daisyui/theme"')
+    .replace(
+      /name: '[\w-]+';\n {2}default: \w+;\n {2}prefersdark: \w+;\n {2}color-scheme: (\w+);/u,
+      'name: "mytheme";\n  default: false;\n  prefersdark: false;\n  color-scheme: "$1";',
+    );
+
+const generatorSettings = /name: "mytheme";\n {2}default: false;\n {2}prefersdark: false;\n {2}color-scheme: "\w+";/u;
+
+/** Replaces exactly one occurrence, failing when the generated file no longer has the documented text. */
+const editFile = (path: string, edits: Array<[string | RegExp, string]>) => {
+  let source = readFileSync(path, 'utf8');
+  for (const [fragment, replacement] of edits) {
+    const updated = source.replace(fragment, () => replacement);
+    assert.notEqual(updated, source, `${path} has no ${fragment}`);
+    source = updated;
+  }
+  writeFileSync(path, source);
+};
+
+/** Runs the unit tests, which must name the hex equivalent of the new palette's base-100, then sets it. */
+const settleBrowserColor = (site: string, placeholder: string, expected: string, { siteScript }: ThemeSiteContext) => {
+  const stale = siteScript(site, 'test:unit');
+  assert.notEqual(stale.status, 0, 'the settings test must report the placeholder browser color');
+  const reported = /Expected: "(#[\da-f]{6})"/u.exec(stale.output)?.[1];
+  assert.equal(reported, expected, `the settings test must name ${expected}:\n${stale.output}`);
+  editFile(join(site, 'src/themes/site-theme.ts'), [[`browserColor: '${placeholder}'`, `browserColor: '${reported}'`]]);
+};
+
+/** After documented edits, the site's static checks, unit tests, build and shipped browser specs pass again. */
+const expectSiteChecks = (site: string, label: string, { expectPass, siteScript }: ThemeSiteContext) => {
+  expectPass(siteScript(site, 'quality:static'), `${label} quality:static`);
+  expectPass(siteScript(site, 'test:coverage'), `${label} test:coverage`);
+  expectPass(siteScript(site, 'build'), `${label} build`);
+  expectPass(
+    siteScript(site, 'test:e2e:prebuilt', ['--project=chromium', 'tests/theme.spec.ts', 'tests/accessibility.spec.ts']),
+    `${label} theme and accessibility specs`,
+  );
+};
+
+const addition = {
+  light: {
+    added: 'neutral-dark',
+    settings: "`name: 'neutral-dark';`,\n   `default: false;`, `prefersdark: true;`, and `color-scheme: dark;`",
+    lines: "name: 'neutral-dark';\n  default: false;\n  prefersdark: true;\n  color-scheme: dark;",
+    entry: "{ name: 'neutral-dark', colorScheme: 'dark', browserColor: '#000000' }",
+    placeholder: '#000000',
+    browserColor: '#16181c',
+  },
+  dark: {
+    added: 'neutral-light',
+    settings: "`name: 'neutral-light';`,\n   `default: true;`, `prefersdark: false;`, and `color-scheme: light;`",
+    lines: "name: 'neutral-light';\n  default: true;\n  prefersdark: false;\n  color-scheme: light;",
+    entry: "{ name: 'neutral-light', colorScheme: 'light', browserColor: '#ffffff' }",
+    placeholder: '#ffffff',
+    browserColor: '#f9fafb',
+  },
+} as const;
+
+/**
+ * Follows the generated guide's steps to make a light-only or dark-only site follow the operating system: paste a
+ * generator export for the other scheme, set its documented settings lines, add the documented settings entry and
+ * copy the browser color the unit tests report. No Forge rerun; the site's own theme spec then expects two palettes.
+ */
+export const verifyCustomSchemeAddition =
+  (colorScheme: 'light' | 'dark') => (site: string, context: ThemeSiteContext) => {
+    const step = addition[colorScheme];
+    expectSiteChecks(site, `custom ${colorScheme}-only`, context);
+    const guide = readFileSync(join(site, 'docs/guides/themes-and-accessibility.md'), 'utf8');
+    for (const text of [step.settings, step.entry])
+      assert(guide.includes(text), `the generated guide no longer documents ${text}`);
+
+    const themesPath = join(site, 'src/styles/themes.css');
+    const pasted = generatorExport(step.added).replace(generatorSettings, step.lines);
+    if (colorScheme === 'light') writeFileSync(themesPath, `${readFileSync(themesPath, 'utf8')}\n${pasted}`);
+    else
+      editFile(themesPath, [
+        [
+          "@plugin 'daisyui/theme' {\n  name: 'neutral-dark';",
+          `${pasted}\n@plugin 'daisyui/theme' {\n  name: 'neutral-dark';`,
+        ],
+        [
+          "name: 'neutral-dark';\n  default: true;\n  prefersdark: false;",
+          "name: 'neutral-dark';\n  default: false;\n  prefersdark: true;",
+        ],
+      ]);
+
+    const settingsPath = join(site, 'src/themes/site-theme.ts');
+    const kept =
+      colorScheme === 'light' ? /\n {2}\{ name: 'neutral-light', [^\n]*/u : /\n {2}\{ name: 'neutral-dark', [^\n]*/u;
+    const keptEntry = kept.exec(readFileSync(settingsPath, 'utf8'))?.[0];
+    assert(keptEntry, 'src/themes/site-theme.ts no longer lists the generated palette');
+    editFile(settingsPath, [
+      [keptEntry, colorScheme === 'light' ? `${keptEntry}\n  ${step.entry},` : `\n  ${step.entry},${keptEntry}`],
+    ]);
+    context.expectPass(context.siteScript(site, 'format:fix'), 'added scheme format:fix');
+    settleBrowserColor(site, step.placeholder, step.browserColor, context);
+    expectSiteChecks(site, `custom ${colorScheme}-only with an added scheme`, context);
+    const built = readFileSync(join(site, 'dist/index.html'), 'utf8');
+    assert.match(built, /<meta name="color-scheme" content="light dark">/u);
+  };
+
+/**
+ * Follows the generated system guide's removal step on a site whose default palette was replaced: delete the
+ * neutral-dark block and its settings entry. The site's own checks then expect one light palette.
+ */
+export const verifyCustomSchemeRemoval = (site: string, context: ThemeSiteContext) => {
+  const guide = readFileSync(join(site, 'docs/guides/themes-and-accessibility.md'), 'utf8');
+  assert(
+    guide.includes('To support only the light color scheme, delete the `neutral-dark` block from'),
+    'the generated guide no longer documents removing the dark scheme',
+  );
+  editFile(join(site, 'src/styles/themes.css'), [[`\n${shippedBlock('neutral-dark')}`, '']]);
+  editFile(join(site, 'src/themes/site-theme.ts'), [[/\n {2}\{ name: 'neutral-dark', [^\n]*/u, '']]);
+  expectSiteChecks(site, 'custom system without the dark scheme', context);
+  const built = readFileSync(join(site, 'dist/index.html'), 'utf8');
+  assert.match(built, /<meta name="color-scheme" content="light">/u);
 };

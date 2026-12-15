@@ -133,8 +133,10 @@ selections. `light` ships only Latte and `dark` only Mocha.
 guidance. To change colors later, paste CSS from the
 [daisyUI theme generator](https://daisyui.com/theme-generator/) over a block and
 update that palette's browser color in `src/themes/site-theme.ts`; no Forge
-command is needed. Custom palettes currently support only the `system` color
-scheme.
+command is needed. `light` ships only `neutral-light` and `dark` only
+`neutral-dark`, and the generated theme guide explains how to add or remove a
+scheme later. To adopt custom palettes in an existing project by hand, follow
+[the themes guide](../../docs/themes-and-accessibility.md#adopt-custom-palettes-in-an-existing-project).
 
 ## Minimal starter
 

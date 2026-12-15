@@ -246,7 +246,12 @@ Chromium. Sites cover:
   checks, unit coverage and Lighthouse. It then pastes daisyUI theme generator
   CSS over the default palette, rebuilds and checks the new rendered colors, that
   the settings test names the browser color to update, and that the theme spec
-  passes after that edit.
+  passes after that edit. Following the generated guide, it then removes the dark
+  scheme and checks the light-only site.
+- Custom fixed schemes: light-only on the minimal starter and dark-only on the
+  default starter. Each follows its generated guide to add the other scheme by
+  pasting generator CSS and adding a settings entry, then passes its static
+  checks, unit coverage and theme and accessibility specs as a system site.
 
 The packed generator test builds every theme setup for both starters without a
 browser. GitHub runs this check in the primary generator runtime.

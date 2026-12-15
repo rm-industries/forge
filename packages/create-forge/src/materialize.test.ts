@@ -653,14 +653,3 @@ test.each([false, true])('preserves an ordinary existing regular lock (install=%
   );
   expect(await readFile(lock, 'utf8')).toBe('existing lock');
 });
-
-test('rejects an unsupported theme setup before creating a destination', async () => {
-  const { fixture, template } = await createFixture();
-  await expect(
-    materializeProject(
-      { ...options, theme: 'custom', colorScheme: 'light' },
-      { cwd: fixture, templateDirectory: template, generateCi },
-    ),
-  ).rejects.toThrow('The custom theme with the light color scheme is not yet supported.');
-  await expect(access(join(fixture, options.destination))).rejects.toHaveProperty('code', 'ENOENT');
-});

@@ -35,8 +35,51 @@ colors, paste CSS from the
 [daisyUI theme generator](https://daisyui.com/theme-generator/) over a block,
 keep its name and flags, and set that palette's `browserColor` in
 `src/themes/site-theme.ts` to the hex equivalent of its `--color-base-100`.
-`npm run test:unit` names the value when they disagree. Custom palettes
-currently support only the system color scheme.
+`npm run test:unit` names the value when they disagree. Light-only and
+dark-only custom sites ship just `neutral-light` or `neutral-dark` as the default
+palette with no dark preference. Their generated guide explains how to add the
+other scheme later, and the system guide how to remove one, by editing
+`src/styles/themes.css` and `siteThemes` without rerunning Forge.
+
+### Adopt custom palettes in an existing project
+
+An existing project can switch from Catppuccin to editable daisyUI palettes by
+hand. Forge does not need to run again.
+
+1. Create `src/styles/themes.css` with one `@plugin "daisyui/theme"` block per
+   palette. Start from Forge's
+   [neutral palettes](../packages/create-forge/theme-presets/custom/src/styles/themes.css)
+   or a [daisyUI theme generator](https://daisyui.com/theme-generator/) export.
+   To follow the operating system, give the light palette `default: true` and
+   the dark palette `prefersdark: true`. A light-only or dark-only site keeps one
+   block with `default: true` and `prefersdark: false`. Set each block's
+   `color-scheme`, and avoid built-in names such as `light` and `dark`, whose
+   colors daisyUI merges into yours.
+2. In `src/styles/global.css`, keep `@plugin 'daisyui' { themes: false; }`,
+   delete the `@plugin '../themes/catppuccinTheme.<flavor>.ts';` lines, and add
+   `@import './themes.css';` after the other `@import` lines. Delete the
+   `src/themes/catppuccinTheme.<flavor>.ts` files.
+3. Replace `src/themes/site-theme.ts` and `src/themes/site-theme.test.ts` with
+   Forge's [custom settings](../packages/create-forge/theme-presets/custom/src/themes/site-theme.ts)
+   and [settings test](../packages/create-forge/theme-presets/custom/src/themes/site-theme.test.ts).
+   List your palettes in `siteThemes`, light first, with each `browserColor` set
+   to the hex equivalent of its `--color-base-100`; `npm run test:unit` reports
+   the value to use.
+4. If `src/components/theme/ThemeHead.astro` imports `lightThemeColor` and
+   `darkThemeColor`, replace it with the current
+   [ThemeHead.astro](../templates/default/src/components/theme/ThemeHead.astro),
+   which also emits `color-scheme` metadata, and use `manifestColor` for the
+   `background_color` and `theme_color` in `src/pages/site.webmanifest.ts`. Copy
+   [tests/theme.spec.ts](../templates/default/tests/theme.spec.ts) if the
+   project does not have it; it reads its expectations from `siteThemes`.
+5. Run `npm uninstall @catppuccin/daisyui @catppuccin/palette`, replace the
+   `Catppuccin` and `Macchiato` words in `cspell.config.ts` with `oklch`, and
+   update the theme text in `README.md`, `AGENTS.md`,
+   `docs/guides/themes-and-accessibility.md`, and
+   `docs/accessibility-checklist.md`.
+6. Run `npm run format:fix`, then `npm run quality` to check formatting, lint,
+   unused dependencies, unit tests, the build, the theme and accessibility
+   specs, and Lighthouse.
 
 ## Choose a theme
 

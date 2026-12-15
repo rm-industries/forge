@@ -9,17 +9,11 @@ export type ThemeSetup = { theme: ThemeName; colorScheme: ColorScheme };
 
 /** One palette preset's generation-time transform of a copied starter (default or minimal). */
 export type ThemePreset = {
-  /** Project-relative paths (forward slashes) to leave out of the copy; throws for unsupported schemes. */
+  /** Project-relative paths (forward slashes) to leave out of the copy. */
   exclusions: (colorScheme: ColorScheme) => string[];
   /** Edits the copied project before package metadata is customized or dependencies are resolved. */
   apply: (projectRoot: string, colorScheme: ColorScheme) => Promise<void>;
 };
-
-export class UnsupportedThemeSetupError extends Error {
-  constructor(setup: ThemeSetup) {
-    super(`The ${setup.theme} theme with the ${setup.colorScheme} color scheme is not yet supported.`);
-  }
-}
 
 /**
  * Replaces each fragment in order (an omitted replacement deletes it) and fails loudly, without writing,
