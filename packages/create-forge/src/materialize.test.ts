@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 import type { CiGenerationOptions } from './ci/generation-options.ts';
 import { writeCi } from './ci/write.ts';
 import { deploymentGuidePlaceholder } from './deployment-docs.ts';
+import { dependabotLabelGuidePlaceholder } from './github-setup.ts';
 import { MaterializationError, materializeProject } from './materialize';
 import type { GeneratorOptions } from './options';
 import { deriveScheduleMinutes } from './schedule';
@@ -44,7 +45,7 @@ const createTemplate = async (fixture: string) => {
   await mkdir(join(template, 'public'));
   await writeFile(
     join(template, 'README.md'),
-    `# Generated site\n\n## Deployment setup\n\n${deploymentGuidePlaceholder}\n`,
+    `# Generated site\n\n## Deployment setup\n\n${deploymentGuidePlaceholder}\n\n${dependabotLabelGuidePlaceholder}\n\n## Next\n`,
   );
   await writeFile(join(template, '.editorconfig'), 'root = true\n');
   await writeFile(join(template, '.gitignore.template'), 'node_modules\n');
@@ -372,6 +373,23 @@ test.each(['github', 'gitlab'] as const)('bootstraps nested %s deployments as co
   expect(primary === 'github' ? gitlab : github.jobs).not.toHaveProperty('deploy');
   expect(await readFile(join(root, 'site/astro.config.ts'), 'utf8')).toContain('https://staging.example.com');
   await expect(access(join(root, 'site/.forge/config.json'))).rejects.toHaveProperty('code', 'ENOENT');
+});
+
+test.each([
+  [['github'], true],
+  [['github', 'gitlab'], true],
+  [['gitlab'], false],
+] as const)('documents Dependabot label setup for %j: %s', async (ciProviders, documented) => {
+  const { fixture, template } = await createFixture();
+  await materializeProject(
+    { ...options, ciProviders: [...ciProviders] },
+    { cwd: fixture, templateDirectory: template, generateCi },
+  );
+  const readme = await readFile(join(fixture, options.destination, 'README.md'), 'utf8');
+  expect(readme).not.toContain(dependabotLabelGuidePlaceholder);
+  expect(readme.includes('## Dependabot labels')).toBe(documented);
+  expect(readme.includes('gh label')).toBe(documented);
+  expect(readme).not.toMatch(/\n{3}/u);
 });
 
 test('rejects an invalid programmatic deployment before creating a destination', async () => {

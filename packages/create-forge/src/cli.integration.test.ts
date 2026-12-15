@@ -1,11 +1,15 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 
+import { writeCi } from './ci/write.ts';
 import { runCli } from './cli';
+import { materializeProject } from './materialize';
 import type { PromptAdapter } from './prompts';
+import { formatCompletion } from './reporter';
+import { templateTokens } from './template-tokens';
 
 const fixtures: string[] = [];
 afterEach(async () => {
@@ -211,4 +215,87 @@ test('rejects unsupported publisher kinds', async () => {
   const result = await runCli(['--yes', '--publisher', 'company'], '2.2.0', { interactive: false });
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('local-business');
+});
+
+const starterReadmes = {
+  default: new URL('../../../templates/default/README.md', import.meta.url),
+  minimal: new URL('../starter-minimal/README.md.template', import.meta.url),
+} as const;
+
+const createStarterTemplate = async (fixture: string, starter: keyof typeof starterReadmes) => {
+  const template = join(fixture, 'template');
+  await mkdir(join(template, 'src', 'config'), { recursive: true });
+  await mkdir(join(template, '.github'), { recursive: true });
+  await writeFile(join(template, 'README.md'), await readFile(starterReadmes[starter], 'utf8'));
+  await writeFile(join(template, 'package.json'), `${JSON.stringify({ name: templateTokens.packageName })}\n`);
+  const cms = starter === 'default' ? `  cmsPublishMode: '${templateTokens.cmsPublishMode}',\n` : '';
+  await writeFile(
+    join(template, 'src', 'config', 'site.ts'),
+    `export const site = {\n  name: '${templateTokens.siteName}',\n  description: '${templateTokens.description}',\n  author: '${templateTokens.author}',\n  repository: '${templateTokens.repository}',\n  kind: '${templateTokens.publisher}',\n${cms}};\n`,
+  );
+  await writeFile(join(template, 'astro.config.ts'), `export default { site: '${templateTokens.url}' };\n`);
+  await writeFile(join(template, '.github', 'dependabot.yml'), `directory: ${templateTokens.dependabotDirectory}\n`);
+  return template;
+};
+
+const scaffold = async (starter: keyof typeof starterReadmes, providerFlags: string[]) => {
+  const fixture = await mkdtemp(join(tmpdir(), 'create-forge-cli-guide-'));
+  fixtures.push(fixture);
+  const destination = join(fixture, 'site');
+  const result = await runCli(
+    [destination, '--yes', '--no-install', '--no-git', '--starter', starter, ...providerFlags],
+    '2.3.0',
+    { interactive: false },
+  );
+  expect(result.exitCode).toBe(0);
+  const materialized = await materializeProject(result.options!, {
+    templateDirectory: await createStarterTemplate(fixture, starter),
+    cwd: fixture,
+    generateCi: async (config, outputRoot) => {
+      await writeCi(config, outputRoot, (action) => ({ ref: `${action}@${'a'.repeat(40)}` }));
+    },
+  });
+  return {
+    readme: await readFile(join(materialized.projectRoot, 'README.md'), 'utf8'),
+    output: formatCompletion(result.options!, { destination: materialized.projectRoot, cwd: fixture, color: false }),
+  };
+};
+
+const githubProviderChoices = [
+  ['GitHub only', []],
+  ['GitHub primary with GitLab', ['--ci-providers', 'github,gitlab']],
+  ['GitHub secondary to GitLab', ['--ci-providers', 'github,gitlab', '--primary-ci', 'gitlab']],
+] as const;
+
+describe.each(['default', 'minimal'] as const)('dependency graph guidance for the %s starter', (starter) => {
+  test.each(githubProviderChoices)('reminds %s projects to enable the dependency graph', async (_, flags) => {
+    const { readme, output } = await scaffold(starter, [...flags]);
+    expect(output).toContain('Enable the GitHub dependency graph before opening your first pull request.');
+    expect(output).toContain('Create missing Dependabot labels: see "Dependabot labels" in README.md.');
+    expect(readme).toContain('## Dependabot labels');
+    expect(readme).toContain('### GitHub dependency graph');
+    for (const expected of [
+      // Eligibility is separate from enablement.
+      'public repositories',
+      'GitHub Code Security',
+      'Eligibility alone does not enable the graph',
+      // The setting to change.
+      '**Settings** → **Advanced Security** → **Dependency graph** → **Enable**',
+      'Older versions of\n      the settings UI show **Advanced Security** as **Code security**',
+      // A disabled graph is distinguishable from a vulnerability finding by the stable error prefix.
+      '"Dependency review is not supported"',
+      're-run the failed job',
+      'high or critical',
+      'Do not lower `fail-on-severity`',
+    ])
+      expect(readme).toContain(expected);
+    expect(readme).toContain('.github/workflows/security.yml');
+  });
+
+  test('gives GitLab-only projects no GitHub dependency graph prompt or checklist item', async () => {
+    const { readme, output } = await scaffold(starter, ['--ci-providers', 'gitlab']);
+    expect(output).not.toMatch(/dependency graph/iu);
+    expect(readme).not.toContain('### GitHub dependency graph');
+    expect(readme).not.toContain('**Dependency graph**');
+  });
 });

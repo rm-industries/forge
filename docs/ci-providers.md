@@ -77,7 +77,11 @@ check in branch protection to enforce it before merging; deployment does not
 wait for the separate security workflow. CodeQL findings still require review.
 Dependency review needs a public repository or eligible GitHub security plan;
 if unavailable, disable that job in your owned YAML and maintain an appropriate
-review process. Routine registry audit jobs are omitted from generated CI;
+review process. An eligible repository must also enable the dependency graph,
+or the job fails before reviewing anything. When GitHub Actions is enabled, as
+primary or secondary CI, the CLI reminds you to enable it and the generated
+README explains eligibility, the setting, and how to tell a disabled graph from
+a vulnerability finding. Routine registry audit jobs are omitted from generated CI;
 `npm run audit` remains available locally.
 
 ## Cloudflare Pages deployment

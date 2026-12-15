@@ -24,6 +24,7 @@ import { resolveDeployments } from './ci/deployment.ts';
 import { generationOptionsSchema } from './ci/generation-options.ts';
 import { deriveCiPrefix, validateCiPrefix, workflowPath } from './ci/paths';
 import { createDeploymentGuide, deploymentGuidePlaceholder } from './deployment-docs.ts';
+import { createDependabotLabelGuide, dependabotLabelGuidePlaceholder, usesGithubActions } from './github-setup.ts';
 import type { GeneratorOptions } from './options';
 import { executeCommand, type CommandExecutor } from './process';
 import { deriveScheduleMinutes } from './schedule';
@@ -146,6 +147,10 @@ const replaceRawToken = (source: string, token: string, value: string, field: st
   return source.replaceAll(token, value);
 };
 
+/** Inserts the guide at its placeholder, or drops the placeholder and its trailing blank line when there is none. */
+const insertGuideOrDropPlaceholder = (source: string, placeholder: string, guide: string, field: string) =>
+  guide ? replaceRawToken(source, placeholder, guide, field) : replaceRawToken(source, `${placeholder}\n\n`, '', field);
+
 const customizeTemplate = async (
   projectRoot: string,
   repositoryRoot: string,
@@ -230,7 +235,7 @@ const customizeTemplate = async (
     providers,
     nodeVersion: options.nodeVersion,
     deployments: options.deployments,
-    primary: options.primaryCi ?? (providers.includes('github') ? 'github' : 'gitlab'),
+    primary: options.primaryCi ?? (usesGithubActions(providers) ? 'github' : 'gitlab'),
     securityMinute: scheduleMinutes.security,
     ...(options.security === undefined ? {} : { includeSecurityTxt: true }),
     ...(options.security?.expiration.months === undefined ? {} : { renewSecurityTxt: true }),
@@ -238,14 +243,19 @@ const customizeTemplate = async (
     ...(ciPrefix === undefined ? {} : { prefix: ciPrefix }),
   };
 
-  const deploymentGuidePath = join(projectRoot, 'README.md');
+  const readmePath = join(projectRoot, 'README.md');
   await writeFile(
-    deploymentGuidePath,
-    replaceRawToken(
-      await readFile(deploymentGuidePath, 'utf8'),
-      deploymentGuidePlaceholder,
-      createDeploymentGuide(generationOptionsSchema.parse(ciConfig)),
-      'deployment guide',
+    readmePath,
+    insertGuideOrDropPlaceholder(
+      replaceRawToken(
+        await readFile(readmePath, 'utf8'),
+        deploymentGuidePlaceholder,
+        createDeploymentGuide(generationOptionsSchema.parse(ciConfig)),
+        'deployment guide',
+      ),
+      dependabotLabelGuidePlaceholder,
+      createDependabotLabelGuide(providers),
+      'Dependabot label guide',
     ),
   );
 
@@ -285,10 +295,9 @@ const customizeTemplate = async (
 };
 
 export const materializeProject = async (options: GeneratorOptions, context: MaterializationContext) => {
-  const providers = options.ciProviders ?? ['github'];
   const deployments = resolveDeployments(
     options.deployments,
-    options.primaryCi ?? (providers.includes('github') ? 'github' : 'gitlab'),
+    options.primaryCi ?? (usesGithubActions(options.ciProviders) ? 'github' : 'gitlab'),
   );
   if (options.deployments !== undefined) options = { ...options, deployments };
   if (options.security !== undefined) {
@@ -363,9 +372,7 @@ export const materializeProject = async (options: GeneratorOptions, context: Mat
     }
   }
   const approvedWorkflows = new Set<string>();
-  for (const name of (options.ciProviders ?? ['github']).includes('github')
-    ? ['project', 'security', 'automation']
-    : []) {
+  for (const name of usesGithubActions(options.ciProviders) ? ['project', 'security', 'automation'] : []) {
     const path = join(repositoryRoot, workflowPath(name, ciPrefix));
     if (await pathExists(path)) {
       if (!(await context.confirmOverwrite?.(path)))

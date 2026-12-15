@@ -103,6 +103,27 @@ test('generates the requested CMS publish mode with token authentication and con
   }
 };
 
+const documentedLabelPattern = /^create_missing_label (\S+) /gmu;
+
+/** README label setup must name exactly the labels the generated Dependabot configuration uses. */
+const assertDependabotLabelGuide = async (directory: string, repositoryDirectory: string, github: boolean) => {
+  const readme = await readFile(join(directory, 'README.md'), 'utf8');
+  const documented = [...readme.matchAll(documentedLabelPattern)].map((match) => match[1]).sort();
+  if (!github) {
+    if (readme.includes('gh label') || documented.length)
+      throw new Error(`GitLab-only project ${directory} must not document GitHub label setup.`);
+    return;
+  }
+  const updates = (
+    parse(await readFile(join(repositoryDirectory, '.github', 'dependabot.yml'), 'utf8')) as {
+      updates: Array<{ labels?: string[] }>;
+    }
+  ).updates;
+  const configured = [...new Set(updates.flatMap((update) => update.labels ?? []))].sort();
+  if (!readme.includes('## Dependabot labels') || JSON.stringify(documented) !== JSON.stringify(configured))
+    throw new Error(`Project ${directory} documents labels ${documented} but Dependabot uses ${configured}.`);
+};
+
 const assertGeneratedProject = async (directory: string, packageName: string, repositoryDirectory = directory) => {
   const metadata = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8')) as PackageMetadata;
   if (await exists(join(directory, 'docs', 'deployment.md')))
@@ -151,6 +172,7 @@ const assertGeneratedProject = async (directory: string, packageName: string, re
   if (!dependabot.includes(`directory: ${dependabotDirectory}`)) {
     throw new Error(`Generated fixture ${directory} has the wrong Dependabot directory.`);
   }
+  await assertDependabotLabelGuide(directory, repositoryDirectory, true);
   if (await exists(join(directory, 'scripts/ci')))
     throw new Error('CI authoring files must not be delivered to consumers');
   const consumer = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
@@ -536,7 +558,7 @@ try {
   await assertGeneratedProject(scopedDirectory, '@example/scoped-site');
 
   const gitlabDirectory = join(projectsDirectory, 'gitlab-site');
-  await runGenerator(executable, projectsDirectory, [
+  const gitlabRun = await runGenerator(executable, projectsDirectory, [
     'gitlab-site',
     '--yes',
     '--ci-providers',
@@ -553,6 +575,9 @@ try {
     (await exists(join(gitlabDirectory, '.github/workflows/project.yml')))
   )
     throw new Error('GitLab bootstrap did not select the requested provider');
+  await assertDependabotLabelGuide(gitlabDirectory, gitlabDirectory, false);
+  if (gitlabRun.stdout.includes('Dependabot labels'))
+    throw new Error('GitLab-only bootstrap output must not point to GitHub label setup.');
 
   const sharedRepository = join(projectsDirectory, 'shared-repository');
   await mkdir(sharedRepository);
@@ -674,7 +699,7 @@ try {
   }
 
   const cloudflareDirectory = join(projectsDirectory, 'cloudflare-site');
-  await runGenerator(executable, projectsDirectory, [
+  const cloudflareRun = await runGenerator(executable, projectsDirectory, [
     'cloudflare-site',
     '--starter',
     'minimal',
@@ -707,6 +732,9 @@ try {
     devDependencies: Record<string, string>;
   };
   const cloudflareGuide = await readFile(join(cloudflareDirectory, 'README.md'), 'utf8');
+  await assertDependabotLabelGuide(cloudflareDirectory, cloudflareDirectory, true);
+  if (!cloudflareRun.stdout.includes('Create missing Dependabot labels'))
+    throw new Error('GitHub bootstrap output must point to Dependabot label setup.');
   for (const expected of ['staging-site', 'sourceBranch: dev', 'CLOUDFLARE_API_TOKEN', 'PUBLIC_SITE_URL'])
     if (!cloudflareGuide.includes(expected)) throw new Error(`Cloudflare deployment guide is missing ${expected}.`);
   const cloudflareMetadata = JSON.parse(await readFile(join(cloudflareDirectory, 'package.json'), 'utf8')) as {

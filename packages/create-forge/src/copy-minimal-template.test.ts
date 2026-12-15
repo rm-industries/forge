@@ -4,6 +4,7 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { expect, test } from 'vitest';
+import { parse } from 'yaml';
 
 import { copyMinimalTemplate } from '../scripts/copy-minimal-template.ts';
 
@@ -55,6 +56,74 @@ test('minimal packaging preserves unrelated configuration and accepts compact SE
     const minimalSeo = await readFile(join(minimal, seoPath), 'utf8');
     expect(minimalSeo).toMatch(/canonicalPath\s*\}\s*= Astro\.props;/u);
     expect(minimalSeo).not.toContain('publishedTime');
+  } finally {
+    await rm(fixture, { recursive: true, force: true });
+  }
+});
+
+type DependabotUpdate = {
+  'package-ecosystem': string;
+  ignore?: Array<{ 'dependency-name': string; 'update-types'?: string[]; versions?: string[] }>;
+  groups?: Record<string, { 'dependency-type'?: string; 'update-types'?: string[] }>;
+};
+
+test('both starters defer only routine TypeScript major updates', async () => {
+  const fixture = await mkdtemp(join(tmpdir(), 'forge-typescript-policy-test-'));
+  const defaults = join(fixture, 'default');
+  const minimal = join(fixture, 'minimal');
+  const typescriptMajor = { 'dependency-name': 'typescript', 'update-types': ['version-update:semver-major'] };
+  const formatterPolicy = (name: string) => ({
+    'dependency-name': name,
+    'update-types': ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch'],
+  });
+  try {
+    await cp(fileURLToPath(new URL('../../../templates/default', import.meta.url)), defaults, {
+      recursive: true,
+      filter: (path) => basename(path) !== 'node_modules',
+    });
+    await copyMinimalTemplate(defaults, minimal);
+    const starters = { default: defaults, minimal };
+    // Keyed by starter, so a failure names the starter that broke the policy.
+    const observed: Record<string, unknown> = {};
+    for (const [starter, directory] of Object.entries(starters)) {
+      const { updates } = parse(await readFile(join(directory, '.github', 'dependabot.yml'), 'utf8')) as {
+        updates: DependabotUpdate[];
+      };
+      const npm = updates.find((update) => update['package-ecosystem'] === 'npm')!;
+      const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
+      const guide = await readFile(join(directory, 'docs', 'guides', 'quality-and-troubleshooting.md'), 'utf8');
+      observed[starter] = {
+        typescriptRules: (npm.ignore ?? []).filter((rule) => ['typescript', '*'].includes(rule['dependency-name'])),
+        // Minor and patch TypeScript updates keep flowing through the development group.
+        developmentGroup: npm.groups?.['development-dependencies'],
+        otherIgnores: updates.filter((update) => update !== npm).map((update) => update.ignore),
+        typescriptRange: /^\^\d+\./u.test(manifest.devDependencies.typescript),
+        upgradeGuide: guide.includes('## Upgrade TypeScript'),
+      };
+    }
+    const expected = {
+      typescriptRules: [typescriptMajor],
+      developmentGroup: { 'dependency-type': 'development', 'update-types': ['minor', 'patch'] },
+      otherIgnores: expect.toSatisfy((ignores: unknown[]) => ignores.every((ignore) => ignore === undefined)),
+      typescriptRange: true,
+      upgradeGuide: true,
+    };
+    expect(observed).toEqual({ default: expected, minimal: expected });
+
+    const defaultPolicy = parse(await readFile(join(defaults, '.github', 'dependabot.yml'), 'utf8')) as {
+      updates: DependabotUpdate[];
+    };
+    expect(defaultPolicy.updates.find((update) => update['package-ecosystem'] === 'npm')!.ignore).toEqual([
+      typescriptMajor,
+      formatterPolicy('oxfmt'),
+      formatterPolicy('@rm-industries/browser-oxfmt'),
+    ]);
+    const minimalPolicy = parse(await readFile(join(minimal, '.github', 'dependabot.yml'), 'utf8')) as {
+      updates: DependabotUpdate[];
+    };
+    expect(minimalPolicy.updates.find((update) => update['package-ecosystem'] === 'npm')!.ignore).toEqual([
+      typescriptMajor,
+    ]);
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }

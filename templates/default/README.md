@@ -177,24 +177,11 @@ released versions immediately. Because pre-1.0 Sveltia minor releases may be
 breaking, `@sveltia/cms` updates are kept separate from generic production
 dependency groups. Its pull requests must satisfy the compatibility line
 declared by `@rm-industries/content-model`; moving to a later minor requires a
-tested content-model release first. No version is ignored, security updates
-remain enabled, and every update must pass the complete project and security
-workflows before merging.
-
-Dependabot pull requests use `dependencies` plus the readable ecosystem label
-`npm` or `github-actions`. GitHub ignores configured custom labels that do not
-exist, so initialize them once after creating the repository:
-
-```sh
-gh label create dependencies --color 0366d6 --description "Pull requests that update a dependency file" --force
-gh label create npm --color cb3837 --description "Pull requests that update npm dependencies" --force
-gh label create github-actions --color 2088ff --description "Pull requests that update GitHub Actions dependencies" --force
-```
-
-Run these commands from the generated repository while authenticated with the
-GitHub CLI. They are idempotent because `--force` updates an existing label. If
-they are not run, Dependabot still opens update pull requests but omits any
-configured label that is missing.
+tested content-model release first. Routine TypeScript major updates are
+deferred until Astro's checker supports them; see
+[Upgrade TypeScript](docs/guides/quality-and-troubleshooting.md#upgrade-typescript).
+Security updates remain enabled, and every update must pass the complete project
+and security workflows before merging.
 
 GitHub chooses the Dependabot run times, distributing update checks across its
 available schedule. Forge derives distinct weekly CodeQL and workflow-validation
@@ -257,6 +244,8 @@ sites use an origin-only URL and therefore have no deployment prefix.
 The standalone source template uses `https://example.com` as a valid,
 non-production site origin. Projects created by Forge receive the values
 selected through the generator input contract.
+
+<!-- Forge inserts the Dependabot label setup here during bootstrap. -->
 
 ## Styling and themes
 

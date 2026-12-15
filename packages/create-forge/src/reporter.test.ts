@@ -33,6 +33,11 @@ describe('completion output', () => {
         Dependencies: installed
         Git repository: initialized
 
+      GitHub setup
+        Enable the GitHub dependency graph before opening your first pull request.
+        See the README deployment setup for eligibility and troubleshooting.
+        Create missing Dependabot labels: see "Dependabot labels" in README.md.
+
       Next steps
         cd generated-site
         npm run dev
@@ -53,6 +58,11 @@ describe('completion output', () => {
         Dependencies: skipped
         Git repository: skipped
 
+      GitHub setup
+        Enable the GitHub dependency graph before opening your first pull request.
+        See the README deployment setup for eligibility and troubleshooting.
+        Create missing Dependabot labels: see "Dependabot labels" in README.md.
+
       Next steps
         cd "site with spaces"
         npm install # creates your lockfile; use npm ci for later installs
@@ -64,16 +74,21 @@ describe('completion output', () => {
   test('omits cd when the project was created in the current directory', () => {
     expect(formatCompletion(options, { destination: '/workspace', cwd: '/workspace', color: false }))
       .toMatchInlineSnapshot(`
-      "✓ Created Generated Site in .
+        "✓ Created Generated Site in .
 
-      Setup
-        Dependencies: installed
-        Git repository: initialized
+        Setup
+          Dependencies: installed
+          Git repository: initialized
 
-      Next steps
-        npm run dev
-      "
-    `);
+        GitHub setup
+          Enable the GitHub dependency graph before opening your first pull request.
+          See the README deployment setup for eligibility and troubleshooting.
+          Create missing Dependabot labels: see "Dependabot labels" in README.md.
+
+        Next steps
+          npm run dev
+        "
+      `);
   });
 
   test('uses ANSI decoration without changing the wording', () => {
@@ -84,13 +99,18 @@ describe('completion output', () => {
         color: true,
       }),
     ).toMatchInlineSnapshot(`
-      "\u001B[32m✓\u001B[39m Created Generated Site in generated-site
+      "[32m✓[39m Created Generated Site in generated-site
 
-      \u001B[1mSetup\u001B[22m
+      [1mSetup[22m
         Dependencies: installed
         Git repository: initialized
 
-      \u001B[1mNext steps\u001B[22m
+      [1mGitHub setup[22m
+        Enable the GitHub dependency graph before opening your first pull request.
+        See the README deployment setup for eligibility and troubleshooting.
+        Create missing Dependabot labels: see "Dependabot labels" in README.md.
+
+      [1mNext steps[22m
         cd generated-site
         npm run dev
       "
@@ -116,4 +136,20 @@ test('warns when a preview CMS can edit production', () => {
   const site = { name: 'preview', sourceBranch: 'dev', target: 'github-pages', cms: true } as const;
   const report = formatCompletion({ ...options, deployments: [site] }, { destination: '.' });
   expect(report).toContain('Warning: preview CMS writes to the configured branch, which may be production');
+});
+
+test.each([
+  [undefined, undefined, true],
+  [['github'], undefined, true],
+  [['github', 'gitlab'], undefined, true],
+  [['gitlab', 'github'], 'gitlab', true],
+  [['gitlab'], undefined, false],
+] as const)('points %j projects with primary %s to Dependabot label setup: %s', (ciProviders, primaryCi, pointed) => {
+  const report = formatCompletion(
+    { ...options, ...(ciProviders ? { ciProviders: [...ciProviders] } : {}), ...(primaryCi ? { primaryCi } : {}) },
+    { destination: '.', color: false },
+  );
+  const githubSetup = report.split('GitHub setup\n')[1]?.split('\n\n')[0] ?? '';
+  expect(githubSetup.includes('Create missing Dependabot labels: see "Dependabot labels" in README.md.')).toBe(pointed);
+  expect(report.includes('label')).toBe(pointed);
 });
