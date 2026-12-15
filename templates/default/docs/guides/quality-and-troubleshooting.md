@@ -115,6 +115,41 @@ High-severity audit exceptions are documented narrowly in `audit-ci.jsonc` and
 `docs/performance-budget.md`. Review their expiry and exposure; do not copy an
 exception to silence an unrelated advisory.
 
+## Upgrade TypeScript
+
+`npm run typecheck` runs Astro's checker, `@astrojs/check`, which declares the
+TypeScript majors it supports as a peer range. Until that range includes the
+next TypeScript major, a routine major update cannot install cleanly.
+`.github/dependabot.yml` therefore ignores only `version-update:semver-major`
+for `typescript`. TypeScript minor and patch updates, security updates, and all
+other dependency groups continue as usual.
+
+Check whether the checker supports a newer major before upgrading:
+
+```sh
+npm view @astrojs/check@latest peerDependencies.typescript
+npm view typescript@latest version
+```
+
+When the peer range includes the new major, upgrade the toolchain and lockfile
+together in one change:
+
+```sh
+npm install --save-dev typescript@<major> @astrojs/check@latest
+npm ci
+npm ls typescript
+npm run typecheck
+npm run quality
+```
+
+`npm ci` confirms that a clean install succeeds from the updated lockfile
+without peer dependency errors, and `npm ls typescript` should report a single
+version. Fix any new compiler errors in the same change. Then remove the
+`typescript` entry from the npm `ignore` list in `.github/dependabot.yml` so
+Dependabot proposes future majors again, or keep it and record why the
+restriction still applies. Revisit the restriction whenever a TypeScript major
+or an `@astrojs/check` release ships.
+
 ## Ask for help safely
 
 When reporting a reproducible problem, include the Node.js and npm versions,

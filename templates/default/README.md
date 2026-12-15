@@ -177,9 +177,11 @@ released versions immediately. Because pre-1.0 Sveltia minor releases may be
 breaking, `@sveltia/cms` updates are kept separate from generic production
 dependency groups. Its pull requests must satisfy the compatibility line
 declared by `@rm-industries/content-model`; moving to a later minor requires a
-tested content-model release first. No version is ignored, security updates
-remain enabled, and every update must pass the complete project and security
-workflows before merging.
+tested content-model release first. Routine TypeScript major updates are
+deferred until Astro's checker supports them; see
+[Upgrade TypeScript](docs/guides/quality-and-troubleshooting.md#upgrade-typescript).
+Security updates remain enabled, and every update must pass the complete project
+and security workflows before merging.
 
 Dependabot pull requests use `dependencies` plus the readable ecosystem label
 `npm` or `github-actions`. GitHub ignores configured custom labels that do not
