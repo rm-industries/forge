@@ -1,4 +1,5 @@
 ---
+import { deployment } from '../../../scripts/deployment';
 import { getPublisherDetails } from '../../config/publisher';
 import { site } from '../../config/site';
 import { resolveSiteHref } from '../../lib/paths';
@@ -30,7 +31,8 @@ if (canonicalPath !== undefined) {
 }
 const pageTitle = title ? `${title} | ${site.name}` : site.name;
 const socialImageUrl = new URL(typeof site.socialImage === 'string' ? resolveSiteHref(site.socialImage) : site.socialImage.src, publicSite);
-const graph = structuredData(site, {
+const { indexable } = deployment();
+const graph = indexable && structuredData(site, {
   ...Astro.props,
   root: new URL(resolveSiteHref('/'), publicSite).href,
   canonical: canonicalUrl.href,
@@ -38,13 +40,13 @@ const graph = structuredData(site, {
 }, await getPublisherDetails());
 ---
 
-{(Astro.props.noindex || Astro.props.draft) && <meta name="robots" content="noindex, nofollow" />}
+{(!indexable || Astro.props.noindex || Astro.props.draft) && <meta name="robots" content="noindex, nofollow" />}
 {graph && <script type="application/ld+json" is:inline set:html={serializeGraph(graph)} />}
 <title>{pageTitle}</title>
 <meta name="generator" content="Forge by RM Industries" />
 <meta name="description" content={description} />
 <link rel="canonical" href={canonicalUrl} />
-<link rel="sitemap" href={resolveSiteHref('/sitemap-index.xml')} />
+{indexable && <link rel="sitemap" href={resolveSiteHref('/sitemap-index.xml')} />}
 <link rel="alternate" type="application/rss+xml" title={`${site.name} RSS feed`} href={resolveSiteHref('/rss.xml')} />
 <link rel="icon" href={resolveSiteHref('/favicon.svg')} type="image/svg+xml" />
 <link rel="manifest" href={resolveSiteHref('/site.webmanifest')} />

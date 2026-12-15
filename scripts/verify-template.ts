@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { cp, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -128,9 +129,9 @@ const assertTemplateState = async (directory: string) => {
   }
 };
 
-const run = async (command: string, args: readonly string[], cwd: string) =>
+const run = async (command: string, args: readonly string[], cwd: string, env = process.env) =>
   new Promise<void>((resolvePromise, reject) => {
-    const child = spawn(command, args, { cwd, stdio: 'inherit' });
+    const child = spawn(command, args, { cwd, env, stdio: 'inherit' });
 
     child.on('error', reject);
     child.on('exit', (code, signal) => {
@@ -163,6 +164,25 @@ const verifyTemplate = async () => {
     await assertTemplateState(copiedDirectory);
     await run('npm', ['install'], copiedDirectory);
     await run('npm', ['run', 'quality:core'], copiedDirectory);
+    const dist = join(copiedDirectory, 'dist');
+    assert.match(await readFile(join(dist, 'index.html'), 'utf8'), /application\/ld\+json/u);
+    await readFile(join(dist, 'admin/formatter/policy.json'));
+
+    const staging = { ...process.env, FORGE_INDEXABLE: 'false', FORGE_CMS: 'false' };
+    await run('npm', ['run', 'build'], copiedDirectory, staging);
+    const outputs = await readdir(dist, { recursive: true });
+    assert(!outputs.includes('admin'));
+    for (const path of outputs) {
+      assert.doesNotMatch(path, /sitemap|sveltia|formatter|\.wasm$/iu);
+      if (path.endsWith('.js'))
+        assert.doesNotMatch(await readFile(join(dist, path), 'utf8'), /sveltia|admin\/formatter/iu);
+      if (!path.endsWith('.html')) continue;
+      const html = await readFile(join(dist, path), 'utf8');
+      assert.match(html, /name="robots" content="noindex, nofollow"/u, path);
+      assert.doesNotMatch(html, /rel="sitemap"|application\/ld\+json/u, path);
+    }
+    assert.equal(await readFile(join(dist, 'robots.txt'), 'utf8'), 'User-agent: *\nDisallow: /\n');
+    await run('npm', ['run', 'validate:build'], copiedDirectory, staging);
     console.log('Standalone template verification passed.');
   } finally {
     await rm(temporaryRoot, { recursive: true, force: true });

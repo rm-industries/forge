@@ -20,6 +20,7 @@ import {
   type GithubStep,
   type GithubWorkflow,
 } from './schema.ts';
+import { smokeEnvironment } from './smoke.ts';
 
 export type ActionResolver = (action: string) => { ref: string; version?: string };
 const githubBranchFilterSpecialCharacterPattern = /[!+\\]/g;
@@ -382,6 +383,13 @@ NODE`,
         step.with.path = step.with.path.split('\n').filter(Boolean).map(path).join('\n');
     }
     jobs['smoke-deployed'] = githubJobSchema.parse(smoke);
+  }
+  const smoke = jobs['smoke-deployed'];
+  if (smoke && deployment?.smokeHeaders && Object.keys(deployment.smokeHeaders).length) {
+    smoke.environment = { name: deployment.name };
+    smoke.steps = smoke.steps.filter((step) => !('uses' in step && step.uses.startsWith('actions/upload-artifact@')));
+    for (const step of smoke.steps)
+      if (step.env?.DEPLOYMENT_URL) Object.assign(step.env, smokeEnvironment(deployment.smokeHeaders, 'github'));
   }
   const base = (name: string): Omit<GithubWorkflow, 'jobs'> => ({
     name: `${config.prefix ? `${config.prefix}: ` : ''}${name}`,

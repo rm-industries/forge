@@ -8,6 +8,7 @@ import templateFormatting from '../../../templates/default/oxfmt.config.ts';
 
 const omittedPaths = [
   'docs/guides/content-and-cms.md',
+  'scripts/admin.ts',
   'scripts/sveltia-formatter.ts',
   'scripts/sveltia-formatter.test.ts',
   'src/components/navigation/Pagination.astro',
@@ -22,7 +23,7 @@ const omittedPaths = [
   'src/lib/articles.ts',
   'src/lib/articles.test.ts',
   'src/pages/about.astro',
-  'src/pages/admin',
+  'src/components/admin',
   'src/pages/articles',
   'src/pages/rss.xml.ts',
   'tests/cms-formatting.spec.ts',
@@ -76,8 +77,10 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
     ["        exclude-patterns:\n          - '@sveltia/cms'\n"],
   ]);
   await edit('astro.config.ts', [
+    ["import { admin } from './scripts/admin';\n"],
     ["import { sveltiaFormatter } from './scripts/sveltia-formatter';\n"],
-    ['sveltiaFormatter(), '],
+    ['cms, indexable', 'indexable'],
+    ['cms && admin, cms && sveltiaFormatter(), '],
   ]);
   await edit('src/config/site.ts', [
     [/  navigation: \[\n[\s\S]*?^  \],/mu, "  navigation: [{ label: 'Home', href: '/' }],"],
@@ -108,9 +111,7 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
     [/\.prose \{[\s\S]*?\.prose a \{[^}]*\}\n\n/u],
   ]);
   const requiredOutputs = "['404.html', 'index.html', 'robots.txt', 'site.webmanifest', 'sitemap-index.xml'] as const";
-  await edit('scripts/validate-build.ts', [
-    [/const requiredOutputPaths = \[\n[\s\S]*?\] as const/u, `const requiredOutputPaths = ${requiredOutputs}`],
-  ]);
+  await edit('scripts/validate-build.ts', [["'rss.xml', "], ["  if (cms) required.push('admin/index.html');\n"]]);
   await edit('scripts/validate-build.test.ts', [
     [/const requiredPaths = \[\n[\s\S]*?\] as const/u, `const requiredPaths = ${requiredOutputs}`],
     [/^  test\('accepts replaced starter routes and articles'[\s\S]*?^  \}\);\n\n/mu],
@@ -138,7 +139,6 @@ export async function copyMinimalTemplate(defaultDirectory: string, directory: s
   });
   if (formattedCoverage.errors.length) throw new Error('Cannot format minimal starter coverage configuration.');
   await writeFile(coveragePath, formattedCoverage.code);
-  await edit('cspell.config.ts', [["    'Sveltia',\n"]]);
   await edit('docs/github-pages.md', [
     [
       'assets, the RSS feed, the web manifest, and CMS branding use the same path.',

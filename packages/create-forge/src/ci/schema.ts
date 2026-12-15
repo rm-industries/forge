@@ -130,7 +130,12 @@ export const gitlabJobSchema = z.strictObject({
       expire_in: nonEmptyStringSchema.optional(),
     })
     .optional(),
-  environment: z.strictObject({ name: nonEmptyStringSchema, url: nonEmptyStringSchema }).optional(),
+  environment: z
+    .union([
+      z.strictObject({ name: nonEmptyStringSchema, url: nonEmptyStringSchema }),
+      z.strictObject({ name: nonEmptyStringSchema, action: z.literal('verify') }),
+    ])
+    .optional(),
   allow_failure: z.boolean().optional(),
   needs: z.array(z.strictObject({ job: nonEmptyStringSchema, artifacts: z.boolean() })).optional(),
   artifacts: z
