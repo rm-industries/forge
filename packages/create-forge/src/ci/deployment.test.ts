@@ -204,3 +204,33 @@ test('accepts header secret references and only syncs from a distinct GitHub pro
   ])
     expect(() => resolveDeployments([{ ...live, smokeHeaders }], 'github')).toThrow(invalidDeploymentMessagePattern);
 });
+
+test('GitHub rejects case collisions with main and other deployment branches', () => {
+  const stage = {
+    name: 'stage',
+    sourceBranch: 'Dev',
+    target: 'cloudflare-pages',
+    project: 'stage',
+    url: 'https://stage.example.com',
+  };
+  const live = { ...stage, name: 'production', sourceBranch: 'dev', project: 'live', url: 'https://example.com' };
+  expect(() => resolveDeployments([{ ...stage, sourceBranch: 'Main' }], 'github')).toThrow('case');
+  expect(() => resolveDeployments([stage, live], 'github')).toThrow('case');
+  expect(resolveDeployments([stage, live], 'gitlab')).toHaveLength(2);
+});
+
+test('requires HTTPS only for explicit URLs with smoke credentials', () => {
+  const site = { name: 'stage', sourceBranch: 'dev', target: 'github-pages', url: 'http://stage.example.com' };
+  expect(resolveDeployments([site], 'github')).toHaveLength(1);
+  expect(() => resolveDeployments([{ ...site, smokeHeaders: { Authorization: 'TOKEN' } }], 'github')).toThrow('HTTPS');
+});
+
+test('GitLab rejects predefined variables as gate credentials', () => {
+  const site = {
+    name: 'stage',
+    sourceBranch: 'dev',
+    target: 'gitlab-pages',
+    smokeHeaders: { Authorization: 'CI_JOB_TOKEN' },
+  };
+  expect(() => resolveDeployments([site], 'gitlab')).toThrow('CI_');
+});

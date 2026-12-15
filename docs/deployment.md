@@ -49,8 +49,10 @@ CMS on staging still writes to the configured CMS branch**, possibly production.
 Crawl directives cannot protect private content. Configure an access gate
 separately. For Cloudflare Access, authorize a service token and map
 `CF-Access-Client-Id` and `CF-Access-Client-Secret` in `smokeHeaders` to
-secret names. Use GitHub environment secrets or masked, protected GitLab
-variables scoped to that environment. Restrict deployments to protected
+unique secret names. Store values only in GitHub environment secrets. If one
+is missing, GitHub can fall back to a repository or organization secret with
+the same name. On GitLab, use masked, protected variables scoped to that exact
+environment and avoid the `CI_` prefix. Restrict deployments to protected
 branches. Point checks at the final HTTPS URL. Protected checks send credentials
 only to that origin and suppress traces and screenshots.
 
@@ -68,7 +70,9 @@ See [manual adoption](upgrades.md#add-deployment-safeguards) for existing sites.
 ## Validate and recover
 
 Deployment follows the applicable source, unit, build, browser/accessibility and
-Lighthouse gates. Build once and inspect the same artifact that is deployed.
+Lighthouse gates. Browser and Lighthouse checks use a production-like build.
+If either flag is false, inspect the separate artifact built and validated
+with the deployment flags.
 Pull requests validate without publishing. Check the deployment environment and
 smoke-test result after an authorized source-branch push.
 

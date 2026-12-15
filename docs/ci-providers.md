@@ -103,8 +103,9 @@ Standard unprefixed Pages remains unchanged. See
 ## Branch-specific environments
 
 Multiple deployment inputs share one validation graph and select `PUBLIC_SITE_URL`
-by source branch (or pull/merge-request target branch). Named deployment and smoke
-jobs consume that branch's validated artifact and remain gated by primary CI.
+by source branch (or pull/merge-request target branch). Browser and Lighthouse
+checks use a production-like build. When either flag is false, primary CI builds
+and validates a separate deployment artifact before publishing it.
 Explicit URLs and unique names, branches and destinations prevent overwrites.
 See [multiple environments](../packages/create-forge/README.md#multiple-deployment-environments).
 

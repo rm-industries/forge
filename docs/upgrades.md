@@ -54,7 +54,9 @@ See [quality and troubleshooting](quality-and-troubleshooting.md) and
    its tests and `tests/smoke/`. In the protected smoke job, set
    `FORGE_SMOKE_HEADERS` to `CF-Access-Client-Id,CF-Access-Client-Secret`.
    Map `FORGE_SMOKE_SECRET_0` and `FORGE_SMOKE_SECRET_1` in that order to
-   environment secrets. On GitLab use the deployment environment with
+   uniquely named environment secrets. Avoid matching repository or organization
+   secrets because GitHub can use them if an environment secret is missing.
+   On GitLab avoid `CI_` names and use the deployment environment with
    `action: verify` and masked, protected, environment-scoped variables.
    Remove smoke artifact uploads and keep secret values out of logs.
 4. Follow the [promotion flow](deployment.md#production-and-staging).

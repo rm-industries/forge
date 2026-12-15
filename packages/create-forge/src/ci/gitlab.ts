@@ -6,7 +6,12 @@ import {
   installCloudflareTool,
   verifyCloudflareArtifact,
 } from './cloudflare.ts';
-import { deploymentBuildVariables, resolveDeployments, type ResolvedDeployment } from './deployment.ts';
+import {
+  deploymentBuildVariables,
+  deploymentPackageId,
+  resolveDeployments,
+  type ResolvedDeployment,
+} from './deployment.ts';
 import { shellQuote, type CiGenerationOptions } from './generation-options.ts';
 import { planSchema, siteWork, type WorkPlan } from './model.ts';
 import { gitlabJobSchema, gitlabPipelineSchema, type GitlabJob } from './schema.ts';
@@ -43,7 +48,7 @@ function renderGitlabPipeline(
     }
     for (const deployment of deployments) {
       const rendered = renderGitlabPipeline(config, plan, [deployment]);
-      const packageId = `package-${deployment.name}`;
+      const packageId = deploymentPackageId(deployment);
       if (rendered[packageId]) result[packageId] = rendered[packageId];
       if (rendered.deploy) {
         result[`deploy-${deployment.name}`] = rendered.deploy;
@@ -160,7 +165,7 @@ function renderGitlabPipeline(
         ]
       : [{ when: 'never' as const }];
   const variables = deployment && config.primary === 'gitlab' && deploymentBuildVariables(deployment);
-  const packageId = variables ? `package-${deployment!.name}` : 'build';
+  const packageId = variables ? deploymentPackageId(deployment!) : 'build';
   const deployNeeds = Object.keys(plan).map((job) => ({ job, artifacts: job === packageId }));
   if (variables) {
     deployNeeds.push({ job: packageId, artifacts: true });

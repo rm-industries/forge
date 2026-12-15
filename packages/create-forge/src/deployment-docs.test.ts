@@ -57,6 +57,8 @@ test('documents Cloudflare branch environments and credential scope', () => {
     'cms: false',
     'CF-Access-Client-Secret: STAGING_SECRET',
     'Cloudflare Access',
+    'repository or organization secret',
+    'separate deployment artifact',
     'configured CMS branch',
     'merge commit',
     '../.github/workflows/website-sync.yml',

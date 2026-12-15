@@ -6,6 +6,7 @@ import {
 } from './cloudflare.ts';
 import {
   deploymentBuildVariables,
+  deploymentPackageId,
   productionDeployment,
   resolveDeployments,
   type ResolvedDeployment,
@@ -118,7 +119,7 @@ function renderGithubWorkflows(
     }
     for (const deployment of deployments) {
       const rendered = renderGithubWorkflows(config, pins, plan, [deployment], renewal).project;
-      const packageId = `package-${deployment.name}`;
+      const packageId = deploymentPackageId(deployment);
       if (rendered.jobs[packageId]) project.jobs[packageId] = rendered.jobs[packageId];
       if (rendered.jobs.deploy) {
         project.jobs[`deploy-${deployment.name}`] = rendered.jobs.deploy;
@@ -288,7 +289,7 @@ NODE`,
   });
   // Deployment consumes this run's artifacts and never executes fork-controlled code with Pages credentials.
   const variables = deployment && config.primary === 'github' && deploymentBuildVariables(deployment);
-  const packageId = variables ? `package-${deployment!.name}` : 'build';
+  const packageId = variables ? deploymentPackageId(deployment!) : 'build';
   const deployNeeds = Object.keys(plan);
   if (variables) {
     deployNeeds.push(packageId);

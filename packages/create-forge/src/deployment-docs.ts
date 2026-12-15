@@ -81,8 +81,9 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
     '```',
     '',
     'Pushes to a configured source branch validate its build before deployment. Pull/merge',
-    'requests validate without deploying. Each branch uses one validation graph and artifact;',
-    'its named deploy and smoke jobs run only after validation succeeds.',
+    'requests validate without deploying. CI runs browser and Lighthouse checks on a',
+    'production-like build. When either flag is false, CI builds and validates a',
+    'separate deployment artifact. Deployment requires all applicable checks to pass.',
     '',
     'For multiple environments, `PUBLIC_SITE_URL` selects the canonical URL and build base',
     'path for the branch (or pull/merge-request target branch). Local development defaults',
@@ -125,12 +126,12 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
     'service token and map header names to secret names in `smokeHeaders`, for example',
     '',
     '```json',
-    '{"CF-Access-Client-Id":"CF_ACCESS_ID","CF-Access-Client-Secret":"CF_ACCESS_SECRET"}',
+    '{ "CF-Access-Client-Id": "CF_ACCESS_ID", "CF-Access-Client-Secret": "CF_ACCESS_SECRET" }',
     '```',
     '',
     config.primary === 'github'
-      ? 'Store values in GitHub environment secrets restricted to the deployment branch.'
-      : 'Use masked, protected, environment-scoped GitLab variables and protect the source branch.',
+      ? 'Store values only in GitHub environment secrets restricted to the deployment branch.\nUse unique names. If an environment secret is missing, GitHub can fall back to a\nrepository or organization secret with the same name.'
+      : 'Use masked, protected, environment-scoped GitLab variables and protect the source branch.\nChoose unique names outside the `CI_` namespace and scope each to the exact environment.',
     'Use the final HTTPS URL. Keep values out of YAML, logs and artifacts.',
     '',
     '### Promotion and sync',

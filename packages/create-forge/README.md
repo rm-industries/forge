@@ -262,8 +262,10 @@ public URL. Cloudflare environments need separate existing Direct Upload project
 GitLab Pages environments need distinct prefixes (one can use the root deployment).
 GitHub Pages supports one destination per repository.
 
-The project workflow validates once per branch. `PUBLIC_SITE_URL` selects that
-branch's canonical URL and build base path for build, browser and Lighthouse checks.
+GitHub branch names must be distinct ignoring case, including `main`.
+`PUBLIC_SITE_URL` selects the branch's canonical URL and build base path.
+Browser and Lighthouse checks use a production-like build. If either deployment
+flag is false, CI builds and validates a separate artifact for deployment.
 Deploy and smoke jobs are named by environment, use the validated artifact, and run
 only for their selected source branch on the primary CI. Pull/merge requests validate
 against their target branch's URL but do not deploy. Other branches use the first
@@ -297,8 +299,11 @@ does not depend on argument order or query the remote default branch.
   staging CMS still edits the configured CMS branch, potentially production.
   The minimal starter has no CMS.
 - `smokeHeaders` maps request headers to CI secret **names**. Provision the
-  Cloudflare Access service token separately. Store values in GitHub environment
-  secrets or masked, protected, environment-scoped GitLab variables. Restrict
+  Cloudflare Access service token separately and use the final HTTPS URL.
+  Use unique GitHub environment secrets only. Missing environment secrets
+  can fall back to repository or organization secrets with the same names.
+  On GitLab use masked, protected variables scoped to the exact environment.
+  Reserve the `CI_` prefix for predefined GitLab variables. Restrict
   access to the deployment branch. Never paste credentials into the command.
 - `syncBranch` defaults to false. Enable it on a non-production deployment
   with a separate production source and GitHub as primary CI. Allow Actions to

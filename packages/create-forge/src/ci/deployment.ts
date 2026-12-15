@@ -101,6 +101,13 @@ export const deploymentPlanSchema = z.array(deploymentEnvironmentSchema).superRe
     names.add(deployment.name);
     branches.add(deployment.sourceBranch);
     destinations.add(destination);
+    if (
+      deployment.url &&
+      deployment.smokeHeaders &&
+      Object.keys(deployment.smokeHeaders).length &&
+      !deployment.url.toLowerCase().startsWith('https:')
+    )
+      context.addIssue({ code: 'custom', message: 'Smoke headers require an HTTPS deployment URL' });
     if (deployments.length > 1 && !deployment.url)
       context.addIssue({ code: 'custom', message: 'Multiple deployments require explicit public URLs' });
   }
@@ -127,6 +134,18 @@ export function resolveDeployments(input: unknown[] | undefined, primary: 'githu
       ))
   )
     throw new Error('Deployment target requires the matching primary CI provider');
+  if (primary === 'github') {
+    const branches = new Set(['main', ...result.data.map(({ sourceBranch }) => sourceBranch)]);
+    if (new Set([...branches].map((branch) => branch.toLowerCase())).size !== branches.size)
+      throw new Error('Invalid deployment: GitHub compares branches ignoring case, including main');
+  }
+  if (
+    primary === 'gitlab' &&
+    result.data.some(({ smokeHeaders }) =>
+      Object.values(smokeHeaders ?? {}).some((name) => name.toUpperCase().startsWith('CI_')),
+    )
+  )
+    throw new Error('Invalid deployment: GitLab reserves CI_ variables for predefined values');
   const production = productionDeployment(result.data);
   if (result.data.some((deployment) => deployment.syncBranch)) {
     if (primary !== 'github') throw new Error('Deployment syncBranch requires GitHub as primary CI');
@@ -141,6 +160,10 @@ export function resolveDeployments(input: unknown[] | undefined, primary: 'githu
 }
 
 export type ResolvedDeployment = ReturnType<typeof resolveDeployments>[number];
+
+export function deploymentPackageId(deployment: ResolvedDeployment) {
+  return `package-${deployment.name}`;
+}
 
 export function deploymentBuildVariables(deployment: ResolvedDeployment) {
   if (deployment.indexable && deployment.cms) return undefined;

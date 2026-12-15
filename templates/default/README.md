@@ -135,18 +135,18 @@ The complete command is intentionally high cost. Use `npm run quality:static`
 for the quickest source-only feedback or `npm run quality:core` for every check
 that does not launch a browser. Dependency auditing remains the explicit
 `npm run audit` command. CI executes independent source stages in parallel,
-builds once, and gives that output to validation, browser tests, Lighthouse, and
-deployment.
+then validates a production-like build with browser and Lighthouse checks.
 
 ## Continuous integration
 
 The generated `.github/workflows/project.yml` runs on pull requests targeting
 `main` and on pushes to `main`. Formatting, code/style/Markdown linting,
 spelling, unused-code analysis, Astro diagnostics, and unit coverage report
-independently. One production build follows those checks; build validation,
-browser tests, and Lighthouse download and test that same artifact. Deployment
-depends directly on every applicable check and publishes the Pages artifact
-packaged by the build job. A live Chromium smoke test then verifies the deployed
+independently. Build validation, browser tests and Lighthouse check a
+production-like build. Deployment publishes that build by default. When
+`indexable` or `cms` is false, CI builds and validates a separate deployment
+artifact with the selected settings. Deployment requires all applicable checks.
+A live Chromium smoke test then verifies the deployed
 URL, assets, and mobile layout. There is no aggregate/no-op project job.
 Deployment setup, project-site URLs, custom domains, and environment protections
 are documented in [`docs/github-pages.md`](docs/github-pages.md).

@@ -43,9 +43,13 @@ export const formatCompletion = (options: GeneratorOptions, context: CompletionC
   ];
 
   const production = productionDeployment(options.deployments ?? []);
-  const deploymentReport = options.deployments?.length
+  let deploymentReport = options.deployments?.length
     ? `\n  Production deployment: ${production ? `${production.name} (${production.sourceBranch})` : 'none'}`
     : '';
+  if (options.starter !== 'minimal')
+    for (const deployment of options.deployments ?? [])
+      if (deployment !== production && deployment.cms)
+        deploymentReport += `\n  Warning: ${deployment.name} CMS writes to the configured branch, which may be production.`;
   const skipped = context.skippedConfiguration?.length
     ? `\n${decorate.bold('Preserved existing configuration')}\n${context.skippedConfiguration.map((path) => `  ${path}`).join('\n')}\n`
     : '';
