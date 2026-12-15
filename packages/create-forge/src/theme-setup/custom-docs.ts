@@ -10,8 +10,8 @@ keyboard focus outline. \`npm run test:a11y\` checks rendered contrast under bot
 operating-system preferences.
 `;
 
-const sharedStyling = `Prefer DaisyUI component classes in templates. Use Tailwind utilities only for
-layout or behavior that DaisyUI does not provide, and keep ordinary CSS in
+const sharedStyling = `Prefer daisyUI component classes in templates. Use Tailwind utilities only for
+layout or behavior that daisyUI does not provide, and keep ordinary CSS in
 \`src/styles/global.css\` or \`src/styles/print.css\`. Do not add component-local CSS
 for patterns that belong to a shared primitive.
 `;
@@ -142,7 +142,7 @@ ${sharedStyling}
 
 const systemReadme = `## Styling and themes
 
-The template uses Tailwind CSS v4 through its Vite plugin, DaisyUI, and the
+The template uses Tailwind CSS v4 through its Vite plugin, daisyUI, and the
 Tailwind typography plugin. Two neutral palettes follow the operating-system
 color preference: \`neutral-light\` is the default and \`neutral-dark\` is selected
 automatically for dark color-scheme preferences. Both are native daisyUI theme
@@ -166,7 +166,7 @@ a project chooses to persist a visitor preference.
 
 const fixedReadme = (colorScheme: 'light' | 'dark') => `## Styling and themes
 
-The template uses Tailwind CSS v4 through its Vite plugin, DaisyUI, and the
+The template uses Tailwind CSS v4 through its Vite plugin, daisyUI, and the
 Tailwind typography plugin. The site is ${colorScheme}-only: it uses the
 \`${fixedPalette[colorScheme]}\` palette in every operating-system color preference. The
 palette is a native daisyUI theme block in \`src/styles/themes.css\`, which you

@@ -23,8 +23,8 @@ web app manifest, and its \`colorScheme\` sets the \`color-scheme\` metadata so
 native controls match the palette.
 `;
 
-const sharedStyling = `Prefer DaisyUI component classes in templates. Use Tailwind utilities only for
-layout or behavior that DaisyUI does not provide, and keep ordinary CSS in
+const sharedStyling = `Prefer daisyUI component classes in templates. Use Tailwind utilities only for
+layout or behavior that daisyUI does not provide, and keep ordinary CSS in
 \`src/styles/global.css\` or \`src/styles/print.css\`. Do not add component-local CSS
 for patterns that belong to a shared primitive.
 `;
@@ -97,7 +97,7 @@ ${sharedStyling}
 
 const systemReadme = `## Styling and themes
 
-The template uses Tailwind CSS v4 through its Vite plugin, DaisyUI, and the
+The template uses Tailwind CSS v4 through its Vite plugin, daisyUI, and the
 Tailwind typography plugin. Catppuccin Latte is the default light theme and
 Mocha is selected automatically for dark color-scheme preferences. All four
 Catppuccin flavors are available by setting \`data-theme\` on the document:
@@ -117,7 +117,7 @@ explains how to change the supported color schemes.
 
 const fixedReadme = (colorScheme: 'light' | 'dark') => `## Styling and themes
 
-The template uses Tailwind CSS v4 through its Vite plugin, DaisyUI, and the
+The template uses Tailwind CSS v4 through its Vite plugin, daisyUI, and the
 Tailwind typography plugin. The site is ${colorScheme}-only: it uses Catppuccin
 ${flavorNames[colorScheme]} (\`data-theme="${colorScheme === 'light' ? 'latte' : 'mocha'}"\`) in every operating-system color preference.
 

@@ -96,7 +96,7 @@ not duplicated website copies. Check links both locally and at `/forge/`.
 
 Keep the canonical anvil/sparks paths and complete transparent `160 × 160`
 view box in the logo and favicon; navigation marks stay square and at least
-`32 × 32`. Use Latte/Mocha text and Lavender sparks. Reuse DaisyUI primitives,
+`32 × 32`. Use Latte/Mocha text and Lavender sparks. Reuse daisyUI primitives,
 semantic theme tokens, Fira Sans prose and Fira Code technical labels; fixed
 Catppuccin colors belong only in static assets. Illustrations show define,
 generate and own as a numbered content pipeline, without relying on color alone.

@@ -113,8 +113,8 @@ only `siteThemes` entry, then delete the other flavors' theme files, their
 `catppuccinTheme('mocha')` instead and remove the others. The browser theme
 color, manifest, and `color-scheme` metadata follow `siteThemes`.
 
-Prefer DaisyUI component classes in templates. Use Tailwind utilities only for
-layout or behavior that DaisyUI does not provide, and keep ordinary CSS in
+Prefer daisyUI component classes in templates. Use Tailwind utilities only for
+layout or behavior that daisyUI does not provide, and keep ordinary CSS in
 `src/styles/global.css` or `src/styles/print.css`. Do not add component-local CSS
 for patterns that belong to a shared primitive.
 
