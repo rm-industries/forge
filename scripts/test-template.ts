@@ -184,7 +184,8 @@ const supportsIpv6Loopback = async () => {
   return true;
 };
 
-const capture = (directory: string, args: string[], env: NodeJS.ProcessEnv) =>
+/** Runs npm in a directory and resolves with its exit code and combined output, whatever the outcome. */
+export const captureNpm = (directory: string, args: string[], env: NodeJS.ProcessEnv = {}) =>
   new Promise<{ code: number | null; output: string }>((resolvePromise, reject) => {
     const child = spawn('npm', args, { cwd: directory, env: { ...process.env, ...env } });
     let output = '';
@@ -194,11 +195,11 @@ const capture = (directory: string, args: string[], env: NodeJS.ProcessEnv) =>
     child.on('exit', (code) => resolvePromise({ code, output }));
   });
 const expectNpmSuccess = async (directory: string, args: string[], env: NodeJS.ProcessEnv) => {
-  const { code, output } = await capture(directory, args, env);
+  const { code, output } = await captureNpm(directory, args, env);
   if (code !== 0) throw new Error(`npm ${args.join(' ')} failed in ${directory}: ${code}\n${output}`);
 };
 const expectNpmFailure = async (directory: string, args: string[], env: NodeJS.ProcessEnv, message: string) => {
-  const { code, output } = await capture(directory, args, env);
+  const { code, output } = await captureNpm(directory, args, env);
   if (code === 0) throw new Error(`npm ${args.join(' ')} unexpectedly passed in ${directory}.`);
   if (!output.includes(message)) throw new Error(`npm ${args.join(' ')} did not report "${message}":\n${output}`);
 };
