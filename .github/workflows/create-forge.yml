@@ -9,6 +9,7 @@ on:
       - packages/content-model/**
       - templates/default/**
       - scripts/verify-consumer-lock.ts
+      - scripts/test-template.ts
       - .github/workflows/create-forge.yml
       - .github/workflows/security.yml
       - .github/workflows/automation.yml
@@ -26,6 +27,7 @@ on:
       - packages/content-model/**
       - templates/default/**
       - scripts/verify-consumer-lock.ts
+      - scripts/test-template.ts
       - .github/workflows/create-forge.yml
       - .github/workflows/security.yml
       - .github/workflows/automation.yml

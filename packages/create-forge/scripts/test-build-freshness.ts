@@ -7,6 +7,8 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, w
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { lighthouseChromePath } from '../../../scripts/test-template.ts';
+
 const packageDirectory = resolve(import.meta.dirname, '..');
 const root = resolve(packageDirectory, '../..');
 const fixture = mkdtempSync(join(tmpdir(), 'forge-build-freshness-'));
@@ -23,7 +25,7 @@ test('serves the expected homepage build', async ({ page }) => {
 const npm = (cwd: string, ...args: string[]) =>
   execFileSync('npm', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 
-const check = (site: string, script: string, marker: string, args: string[] = []) => {
+const runSiteScript = (site: string, script: string, marker: string, args: string[] = []) => {
   const result = spawnSync('npm', ['run', script, ...(args.length > 0 ? ['--', ...args] : [])], {
     cwd: site,
     encoding: 'utf8',
@@ -31,8 +33,8 @@ const check = (site: string, script: string, marker: string, args: string[] = []
   });
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 };
-const browserCheck = (site: string, script: string, marker: string) =>
-  check(site, script, marker, ['--project=chromium', 'tests/build-freshness.spec.ts']);
+const runFreshnessSpec = (site: string, script: string, marker: string) =>
+  runSiteScript(site, script, marker, ['--project=chromium', 'tests/build-freshness.spec.ts']);
 const expectPass = (result: { status: number | null; output: string }, label: string) =>
   assert.equal(result.status, 0, `${label} failed:\n${result.output}`);
 
@@ -69,24 +71,28 @@ const assertBuildFreshness = (site: string, starter: string) => {
   // A clean checkout, then a second edit, must both reach the browser without a manual build.
   for (const marker of [`${starter} first edit`, `${starter} second edit`]) {
     showOnHomepage(site, marker);
-    expectPass(browserCheck(site, 'test:e2e', marker), `${starter} test:e2e after "${marker}"`);
+    expectPass(runFreshnessSpec(site, 'test:e2e', marker), `${starter} test:e2e after "${marker}"`);
   }
   const audited = `${starter} audited edit`;
   showOnHomepage(site, audited);
   rmSync(join(site, '.lighthouseci'), { recursive: true, force: true });
-  expectPass(check(site, 'lighthouse:ci', audited), `${starter} lighthouse:ci`);
+  expectPass(runSiteScript(site, 'lighthouse:ci', audited), `${starter} lighthouse:ci`);
   assert.ok(builtHomepage(site).includes(audited), `${starter} Lighthouse audited a build without the latest edit.`);
-  assert.ok(auditedUrls(site).length > 0, `${starter} Lighthouse wrote no reports.`);
+  const auditedPaths = new Set(auditedUrls(site).map((url) => new URL(url).pathname));
+  // The minimal starter has no listing/detail pair, so Lighthouse samples only its homepage.
+  if (starter === 'minimal')
+    assert.deepEqual([...auditedPaths], ['/'], `${starter} Lighthouse sampled more than the homepage.`);
+  else assert.ok(auditedPaths.size > 0, `${starter} Lighthouse wrote no reports.`);
 
   // A broken build must fail before the stale (but otherwise passing) artifact is served or audited.
   const broken = join(site, 'src/pages/broken-build.astro');
   writeFileSync(broken, "---\nthrow new Error('Intentional build failure');\n---\n");
   try {
-    const browser = browserCheck(site, 'test:e2e', audited);
+    const browser = runFreshnessSpec(site, 'test:e2e', audited);
     assert.notEqual(browser.status, 0, `${starter} test:e2e passed despite a failed build.`);
     assert.doesNotMatch(browser.output, /Running \d+ test/u, `${starter} test:e2e ran after a failed build.`);
     rmSync(join(site, '.lighthouseci'), { recursive: true, force: true });
-    const audit = check(site, 'lighthouse:ci', audited);
+    const audit = runSiteScript(site, 'lighthouse:ci', audited);
     assert.notEqual(audit.status, 0, `${starter} lighthouse:ci passed despite a failed build.`);
     assert.ok(!existsSync(join(site, '.lighthouseci')), `${starter} Lighthouse ran after a failed build.`);
   } finally {
@@ -99,8 +105,8 @@ const assertBuildFreshness = (site: string, starter: string) => {
   npm(site, 'run', 'build');
   const artifact = hashArtifact(site);
   showOnHomepage(site, `${starter} edit after the build`);
-  expectPass(browserCheck(site, 'test:e2e:prebuilt', built), `${starter} test:e2e:prebuilt`);
-  expectPass(check(site, 'lighthouse:ci:prebuilt', built), `${starter} lighthouse:ci:prebuilt`);
+  expectPass(runFreshnessSpec(site, 'test:e2e:prebuilt', built), `${starter} test:e2e:prebuilt`);
+  expectPass(runSiteScript(site, 'lighthouse:ci:prebuilt', built), `${starter} lighthouse:ci:prebuilt`);
   assert.equal(hashArtifact(site), artifact, `${starter} prebuilt checks changed the artifact.`);
   console.log(
     `${starter}: standalone checks rebuilt each edit, stopped on a failed build and kept the prebuilt artifact.`,
@@ -137,15 +143,7 @@ try {
         'chromium',
       );
     }
-    process.env.CHROME_PATH ??= execFileSync(
-      process.execPath,
-      [
-        '--input-type=module',
-        '-e',
-        "import { chromium } from '@playwright/test'; process.stdout.write(chromium.executablePath());",
-      ],
-      { cwd: site, encoding: 'utf8' },
-    );
+    process.env.CHROME_PATH = lighthouseChromePath(site);
     assertBuildFreshness(site, starter);
   }
 } finally {
