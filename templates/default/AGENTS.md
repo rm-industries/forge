@@ -4,8 +4,8 @@ Use Astro and TypeScript for routes and components. Compose public pages with
 [BaseLayout.astro](src/layouts/BaseLayout.astro) and add client-side JavaScript
 where an interaction needs it.
 Use Tailwind CSS utilities, daisyUI components, and semantic colors such as
-`bg-base-100` and `text-base-content`. Follow the Catppuccin themes and check
-UI changes in both light (Latte) and dark (Mocha) modes.
+`bg-base-100` and `text-base-content`.
+Follow the Catppuccin themes and check UI changes in both light (Latte) and dark (Mocha) modes.
 
 ## Reusable components
 

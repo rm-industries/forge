@@ -68,8 +68,6 @@ describe('unfinished presets', () => {
   test.each([
     { theme: 'custom', colorScheme: 'light' },
     { theme: 'custom', colorScheme: 'dark' },
-    { theme: 'catppuccin', colorScheme: 'light' },
-    { theme: 'catppuccin', colorScheme: 'dark' },
   ] as const)('rejects %j before any file is copied', (setup) => {
     expect(() => themeExclusions(setup)).toThrow('is not yet supported');
   });

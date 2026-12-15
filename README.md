@@ -240,7 +240,8 @@ generates representative theme setups that share them. Each site must build and
 pass its own `tests/theme.spec.ts` and `tests/accessibility.spec.ts` in
 Chromium. Sites cover:
 
-- Catppuccin: the system setup on the minimal starter.
+- Catppuccin: light-only on the minimal starter and dark-only on the default
+  starter. Template CI covers the system setup in three browsers.
 - Custom: the system setup on the default starter, which also passes its static
   checks, unit coverage and Lighthouse. It then pastes daisyUI theme generator
   CSS over the default palette, rebuilds and checks the new rendered colors, that

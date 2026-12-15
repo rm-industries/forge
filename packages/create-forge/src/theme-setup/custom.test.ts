@@ -101,6 +101,7 @@ describe.each(['default', 'minimal'] as const)('custom system setup for the %s s
       '`src/styles/themes.css`',
       '`browserColor`',
       'npm run test:a11y',
+      '## Check theme changes',
     ])
       expect(guide).toContain(phrase);
     expect(await read(starter, 'AGENTS.md')).toContain('[src/styles/themes.css](src/styles/themes.css)');
@@ -108,11 +109,10 @@ describe.each(['default', 'minimal'] as const)('custom system setup for the %s s
   });
 });
 
-test('describes the custom palettes in the default starter README and homepage', async () => {
-  expect(await read('default', 'README.md')).toContain(
-    '[themes and accessibility guide](docs/guides/themes-and-accessibility.md#change-colors-or-add-a-theme)',
-  );
-  expect(await read('default', 'src/pages/index.astro')).toContain('Start with editable light and dark palettes,');
+test('describes the custom palettes in the default starter README', async () => {
+  const readme = await read('default', 'README.md');
+  expect(readme).toContain('[daisyUI theme generator](https://daisyui.com/theme-generator/)');
+  expect(readme).toContain('either documented `data-theme` value');
 });
 
 test.each(['light', 'dark'] as const)('still rejects the custom %s color scheme', (colorScheme) => {

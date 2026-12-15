@@ -270,7 +270,9 @@ Catppuccin flavors are available by setting `data-theme` on the document:
 
 Global styles live in `src/styles/global.css`; print-safe rules live in
 `src/styles/print.css`; and theme configuration lives in `src/themes/`. The
-default automatic theme behavior requires no client-side JavaScript.
+default automatic theme behavior requires no client-side JavaScript. The
+[themes guide](docs/guides/themes-and-accessibility.md#change-colors-or-add-a-theme)
+explains how to change the supported color schemes.
 
 ### Fonts
 
