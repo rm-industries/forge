@@ -25,7 +25,7 @@ import { generationOptionsSchema } from './ci/generation-options.ts';
 import { deriveCiPrefix, validateCiPrefix, workflowPath } from './ci/paths';
 import { createDeploymentGuide, deploymentGuidePlaceholder } from './deployment-docs.ts';
 import { createDependabotLabelGuide, dependabotLabelGuidePlaceholder, usesGithubActions } from './github-setup.ts';
-import type { GeneratorOptions } from './options';
+import { defaultUrl, type GeneratorOptions } from './options';
 import { executeCommand, type CommandExecutor } from './process';
 import { deriveScheduleMinutes } from './schedule';
 import { templateTokenPrefix, templateTokens } from './template-tokens';
@@ -204,15 +204,15 @@ const customizeTemplate = async (
   if (siteConfig.includes(templateTokenPrefix)) throw new Error('Packaged template contains unresolved tokens.');
   await writeFile(siteConfigPath, siteConfig);
 
-  const astroConfigPath = join(projectRoot, 'astro.config.ts');
-  const astroConfig = replaceToken(
-    await readFile(astroConfigPath, 'utf8'),
-    templateTokens.url,
-    options.deployments?.[0]?.url ?? options.url,
-    'URL',
+  // Keep main first for local URL selection without changing workflow order.
+  const entries = [...(options.deployments ?? [])].sort(
+    (a, b) => Number(b.sourceBranch === 'main') - Number(a.sourceBranch === 'main'),
   );
-  if (astroConfig.includes(templateTokenPrefix)) throw new Error('Packaged template contains unresolved tokens.');
-  await writeFile(astroConfigPath, astroConfig);
+  const fallback = options.deployments?.length === 0 || options.url !== new URL(defaultUrl).href ? options.url : '';
+  const urls = entries.length
+    ? Object.fromEntries(entries.map(({ name, url }) => [name, url ?? fallback]))
+    : { production: fallback };
+  await writeFile(join(projectRoot, 'site-urls.json'), JSON.stringify(urls, null, 2) + '\n');
 
   if (options.security !== undefined) {
     const securityConfigPath = join(projectRoot, 'src', 'config', 'security.ts');
@@ -299,6 +299,7 @@ export const materializeProject = async (options: GeneratorOptions, context: Mat
     options.deployments,
     options.primaryCi ?? (usesGithubActions(options.ciProviders) ? 'github' : 'gitlab'),
   );
+  normalizePublicSite(options.url);
   if (options.deployments !== undefined) options = { ...options, deployments };
   if (options.security !== undefined) {
     const urls = deployments.length ? deployments.map((deployment) => deployment.url ?? options.url) : [options.url];

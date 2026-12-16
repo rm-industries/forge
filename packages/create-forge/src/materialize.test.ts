@@ -58,8 +58,8 @@ const createTemplate = async (fixture: string) => {
     join(template, 'src', 'config', 'site.ts'),
     `export const site = {\n  name: '${templateTokens.siteName}',\n  description: '${templateTokens.description}',\n  author: '${templateTokens.author}',\n  repository: '${templateTokens.repository}',\n  structuredData: { kind: '${templateTokens.publisher}' },\n  cmsPublishMode: '${templateTokens.cmsPublishMode}',\n};\n`,
   );
-  await writeFile(join(template, 'astro.config.ts'), `export default { site: '${templateTokens.url}' };\n`);
   await writeFile(join(template, '.github', 'actions', 'setup-project', 'action.yml'), 'existing shared fixture\n');
+  await writeFile(join(template, 'site-urls.json'), '{}');
   await writeFile(join(template, '.github', 'dependabot.yml'), `directory: ${templateTokens.dependabotDirectory}\n`);
   return template;
 };
@@ -338,6 +338,38 @@ describe('template materialization', () => {
   });
 });
 
+test('orders the main URL first for local builds and preserves a production URL for external hosting', async () => {
+  const { fixture, template } = await createFixture();
+  const context = { cwd: fixture, templateDirectory: template, generateCi };
+  const stage = {
+    name: 'staging',
+    sourceBranch: 'dev',
+    target: 'gitlab-pages' as const,
+    pathPrefix: 'stage',
+    url: 'https://pages.example/actual/stage',
+  };
+  const live = {
+    name: 'live',
+    sourceBranch: 'main',
+    target: 'gitlab-pages' as const,
+    url: 'https://pages.example/actual',
+  };
+  await materializeProject(
+    { ...options, ciProviders: ['gitlab'], primaryCi: 'gitlab', deployments: [stage, live] },
+    context,
+  );
+  const urls = JSON.parse(await readFile(join(fixture, options.destination, 'site-urls.json'), 'utf8'));
+  expect(Object.keys(urls)).toEqual(['live', 'staging']);
+  expect(urls).toEqual({ live: live.url, staging: stage.url });
+  await materializeProject(
+    { ...options, destination: 'external', repositoryRoot: 'external', deployments: [] },
+    context,
+  );
+  expect(JSON.parse(await readFile(join(fixture, 'external', 'site-urls.json'), 'utf8'))).toEqual({
+    production: options.url,
+  });
+});
+
 test.each(['github', 'gitlab'] as const)('bootstraps nested %s deployments as consumer-owned YAML', async (primary) => {
   const { fixture, template } = await createFixture();
   await mkdir(join(fixture, 'existing'), { recursive: true });
@@ -371,7 +403,7 @@ test.each(['github', 'gitlab'] as const)('bootstraps nested %s deployments as co
   const gitlab = parse(await readFile(join(root, '.gitlab/ci/site.yml'), 'utf8'));
   expect((primary === 'github' ? github.jobs : gitlab).deploy.environment.name).toBe('staging');
   expect(primary === 'github' ? gitlab : github.jobs).not.toHaveProperty('deploy');
-  expect(await readFile(join(root, 'site/astro.config.ts'), 'utf8')).toContain('https://staging.example.com');
+  expect(await readFile(join(root, 'site/site-urls.json'), 'utf8')).toContain('https://staging.example.com');
   await expect(access(join(root, 'site/.forge/config.json'))).rejects.toHaveProperty('code', 'ENOENT');
 });
 

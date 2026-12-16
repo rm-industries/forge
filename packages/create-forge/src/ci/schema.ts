@@ -145,6 +145,7 @@ export const gitlabJobSchema = z.strictObject({
       expire_in: nonEmptyStringSchema,
       reports: z
         .strictObject({
+          dotenv: nonEmptyStringSchema.optional(),
           junit: z.union([nonEmptyStringSchema, nonEmptyStringsSchema]).optional(),
           codequality: nonEmptyStringSchema.optional(),
           coverage_report: z

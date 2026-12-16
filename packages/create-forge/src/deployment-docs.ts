@@ -56,6 +56,14 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
       );
     }
   };
+  sections.push(
+    'Edit [site-urls.json](site-urls.json) to change a public HTTPS address, including its base path.',
+    'Set `FORGE_DEPLOYMENT` to a map key locally. The default is `production`, then the first key',
+    '(Forge places the environment on `main` first). `PUBLIC_SITE_URL` overrides a valid selection.',
+    'Only a single native Pages site can leave the address empty for discovery. Set it explicitly',
+    'if the provider cannot supply the address before the build.',
+    '',
+  );
   if (!deployments.length) {
     sections.push('No deployment jobs are enabled. These pipelines validate the project only.');
     addRenewalInstructions();
@@ -67,11 +75,11 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
     `Deployment is owned by ${providerName}. The secondary CI does not publish this site.`,
     '',
     'This is a record of the bootstrap choices, not configuration that Forge reads later.',
-    'Edit the linked YAML and update this guide when changing branches, targets or URLs.',
+    'Edit the linked YAML and update this guide when changing branches or targets.',
     '',
     '```yaml',
     stringify(
-      deployments.map((deployment) =>
+      deployments.map(({ url: _url, ...deployment }) =>
         config.deployments === undefined
           ? {
               ...deployment,
@@ -88,12 +96,7 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
     'production-like build. When either flag is false, CI builds and validates a',
     'separate deployment artifact. Deployment requires all applicable checks to pass.',
     '',
-    'For multiple environments, `PUBLIC_SITE_URL` selects the canonical URL and build base',
-    'path for the branch (or pull/merge-request target branch). Local development defaults',
-    'to the first environment; set `PUBLIC_SITE_URL` locally to exercise another URL.',
-    '',
-    'Check the canonical URL in [Astro configuration](astro.config.ts) before publishing.',
-    "If no explicit URL is listed above, use the hosting provider's Pages URL or your custom domain.",
+    'Check the resolved canonical URL in [Astro configuration](astro.config.ts) before publishing.',
     '',
     'Explicit public URLs must already point to their deployment destinations. Configure',
     'custom domains and DNS with the hosting provider before relying on smoke checks.',
@@ -135,6 +138,11 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
     config.primary === 'github'
       ? 'Store values only in GitHub environment secrets restricted to the deployment branch.\nUse unique names. If an environment secret is missing, GitHub can fall back to a\nrepository or organization secret with the same name.'
       : 'Use masked, protected, environment-scoped GitLab variables and protect the source branch.\nChoose unique names outside the `CI_` namespace and scope each to the exact environment.',
+    'For each protected environment, also set `SMOKE_TRUSTED_ORIGIN` alongside those',
+    'secrets to the approved HTTPS origin (scheme, host and optional port, no path).',
+    'Never set it at repository or organization level or derive it from the site URL.',
+    'Verify ownership and update this setting separately before moving hosts or ports.',
+    'Path changes need no new approval. Public checks need no trust setting.',
     'Use the final HTTPS URL. Keep values out of YAML, logs and artifacts.',
     '',
     '### Promotion and sync',
@@ -167,12 +175,19 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
       '',
       '### GitLab Pages setup',
       '',
+      'The build uses `CI_PAGES_URL` only for a single unprefixed site with an empty address.',
+      'Keep each prefixed URL ending in its `path_prefix`. The deploying job reports the',
+      'build address through `deployment.env` for the environment link and smoke check.',
+      '',
       'Enable Pages for the GitLab project and confirm its actual URL, including the project',
       'path when applicable. Native Pages publishing requires no separate API token. Protect',
       'deployment source branches and use deployment environment protection where available.',
     );
     if (deployments.some((deployment) => deployment.target === 'gitlab-pages' && deployment.pathPrefix))
       sections.push(
+        '',
+        'To check the URL locally, set `FORGE_DEPLOYMENT` to the deployment name and',
+        '`FORGE_PATH_PREFIX` to its GitLab `path_prefix`, then run `node scripts/site-url.ts`.',
         '',
         'Prefixed Pages requires Premium or Ultimate and an available parallel deployment slot.',
         'The generated Pages expiry is `never`, keeping these environments persistent. Avoid',

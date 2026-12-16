@@ -46,8 +46,16 @@ describe('Astro public deployment settings', () => {
   ])('rejects unsuitable public URL %s at the Astro boundary', (site) => {
     const result = resolve(site);
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain(
-      'The public site URL must use HTTP or HTTPS without credentials, a query, or a fragment.',
-    );
+    expect(result.stderr).toContain('The public site URL must use HTTPS without credentials, a query, or a fragment.');
   });
+});
+
+it('rejects an unknown deployment even with a public override', () => {
+  const result = spawnSync(process.execPath, ['scripts/site-url.ts'], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)),
+    env: { ...process.env, FORGE_DEPLOYMENT: 'unknown', PUBLIC_SITE_URL: 'https://example.com' },
+    encoding: 'utf8',
+  });
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain('Unknown deployment');
 });

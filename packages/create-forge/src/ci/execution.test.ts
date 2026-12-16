@@ -1,13 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 
 import { expect, test } from 'vitest';
 
 import { generationOptionsSchema } from './generation-options.ts';
 import { createGithubWorkflows } from './github.ts';
 import { createGitlabPipeline } from './gitlab.ts';
+import { gitlabJobSchema } from './schema.ts';
 
 const pins = (action: string) => ({ ref: `${action}@${'a'.repeat(40)}` });
 const config = generationOptionsSchema.parse({
@@ -24,7 +26,7 @@ test('emitted GitHub selection observes site, root/shared, unrelated and uncerta
   const workflow = createGithubWorkflows(config, pins).project;
   const select = workflow.jobs.select!;
   expect(select).toBeDefined();
-  const script = select.steps.flatMap((step) => ('run' in step ? [step.run] : [])).join('\n');
+  const script = select.steps.flatMap((step) => ('run' in step && step.id === 'impact' ? [step.run] : [])).join('\n');
   const directory = mkdtempSync(join(tmpdir(), 'consumer-execution-'));
   const git = (...args: string[]) => execFileSync('git', args, { cwd: directory, encoding: 'utf8' }).trim();
   try {
@@ -158,3 +160,101 @@ test.each(['.', 'website'])(
     });
   },
 );
+
+test('generated workflows resolve push and review URLs and enforce GitLab Pages prefixes', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'github-site-'));
+  try {
+    for (const file of ['scripts/site-url.ts', 'src/lib/public-site.ts'])
+      cpSync(join(import.meta.dirname, '../../../../templates/default', file), join(directory, file));
+    const map = join(directory, 'site-urls.json');
+    const output = join(directory, 'output');
+    const jobs = createGithubWorkflows(config, pins).project.jobs;
+    const step = jobs.select!.steps.find((step) => step.id === 'site')!;
+    if (!('run' in step)) throw new Error('Missing URL step');
+    const resolve = (pages: string, publishing = 'true', deployment = 'production', command = step.run) => {
+      writeFileSync(output, '');
+      execFileSync('bash', ['-e', '-c', command], {
+        cwd: directory,
+        env: {
+          PATH: process.env.PATH,
+          FORGE_DEPLOYMENT: deployment,
+          FORGE_PAGES_URL: pages,
+          PUBLISHING: publishing,
+          GITHUB_OUTPUT: output,
+        },
+        stdio: 'pipe',
+      });
+      return readFileSync(output, 'utf8').trim();
+    };
+    writeFileSync(map, '{"production":""}');
+    expect(resolve('https://owner.github.io/repo')).toBe('url=https://owner.github.io/repo/');
+    expect(() => resolve('')).toThrow('site-urls.json');
+    expect(resolve('', 'false')).toBe('url=https://example.com/');
+    const mirror = createGithubWorkflows({ ...config, primary: 'gitlab' }, pins).project.jobs.select!;
+    expect(mirror.permissions).toEqual({ contents: 'read' });
+    const mirrored = mirror.steps.find((step) => step.id === 'site')!;
+    if (!('run' in mirrored)) throw new Error('Missing validation step');
+    expect(resolve('', String(mirrored.env!.PUBLISHING), 'production', mirrored.run)).toBe('url=https://example.com/');
+    writeFileSync(map, '{"production":"https://www.example.org/new/path"}');
+    expect(resolve('https://owner.github.io/repo')).toBe('url=https://www.example.org/new/path/');
+    const selected = generationOptionsSchema.parse({
+      ...config,
+      primary: 'gitlab',
+      deployments: [
+        {
+          name: 'staging',
+          sourceBranch: 'dev',
+          target: 'gitlab-pages',
+          pathPrefix: 'preview',
+          url: 'https://old.example.org/preview/',
+        },
+        { name: 'production', sourceBranch: 'main', target: 'gitlab-pages', url: 'https://www.example.org/' },
+      ],
+    });
+    const multi = createGithubWorkflows(selected, pins).project.jobs;
+    const selection = multi.select!.steps.find((step) => step.id === 'site')!;
+    if (!('run' in selection)) throw new Error('Missing deployment selection');
+    const build = gitlabJobSchema.parse(createGitlabPipeline(selected).build);
+    // These generated conditions use the same string comparisons and boolean operators as JavaScript.
+    const githubUrl = (ref_name: string, base_ref = '') => {
+      const deployment = runInNewContext(String(selection.env!.FORGE_DEPLOYMENT).slice(3, -2), {
+        github: { ref_name, base_ref },
+      });
+      return resolve('', String(selection.env!.PUBLISHING), deployment, selection.run);
+    };
+    const gitlabUrl = (branch: string, target = '') => {
+      const rule = build.rules!.find(
+        ({ if: condition }) =>
+          !condition ||
+          runInNewContext(condition, {
+            $CI_COMMIT_BRANCH: branch,
+            $CI_MERGE_REQUEST_TARGET_BRANCH_NAME: target,
+            $CI_PIPELINE_SOURCE: target ? 'merge_request_event' : 'push',
+          }),
+      );
+      return execFileSync('node', ['scripts/site-url.ts'], {
+        cwd: directory,
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, ...rule!.variables },
+      }).trim();
+    };
+    writeFileSync(map, '{"production":"https://www.example.org/","staging":"https://preview.example.org/new/preview"}');
+    for (const [branch, url] of [
+      ['main', 'https://www.example.org/'],
+      ['dev', 'https://preview.example.org/new/preview/'],
+    ] as const) {
+      expect(githubUrl(branch)).toBe('url=' + url);
+      expect(githubUrl('42/merge', branch)).toBe('url=' + url);
+      expect(gitlabUrl(branch)).toBe(url);
+      expect(gitlabUrl('', branch)).toBe(url);
+    }
+    writeFileSync(map, '{"staging":"https://preview.example.org/wrong/"}');
+    expect(() => githubUrl('dev')).toThrow('GitLab Pages path prefix');
+    expect(jobs.deploy!.environment!.url).toBe(jobs.deploy!.outputs!['page-url']);
+    expect(jobs['smoke-deployed']!.steps.find((step) => step.env?.DEPLOYMENT_URL)?.env?.DEPLOYMENT_URL).toBe(
+      '${{ needs.deploy.outputs.page-url }}',
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

@@ -11,7 +11,7 @@ import {
   resolveDeployments,
   type ResolvedDeployment,
 } from './deployment.ts';
-import { githubRenewal, type CiGenerationOptions } from './generation-options.ts';
+import { githubRenewal, shellQuote, type CiGenerationOptions } from './generation-options.ts';
 import { createGithubExtras } from './github-extra.ts';
 import { planSchema, siteWork, type WorkPlan } from './model.ts';
 import {
@@ -36,6 +36,60 @@ export function createGithubWorkflows(config: CiGenerationOptions, pins: ActionR
     deployments,
     githubRenewal(config, deployments),
   );
+  const jobs = workflows.project.jobs;
+  const select = jobs.select!;
+  const fallback = productionDeployment(deployments) ?? deployments[0];
+  const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
+  const selection = deployments
+    .filter((item) => item !== fallback)
+    .map((item) => `(github.base_ref || github.ref_name) == ${quote(item.sourceBranch)} && ${quote(item.name)}`);
+  selection.push(quote(fallback?.name ?? 'production'));
+  const prefixes = deployments.flatMap((item) =>
+    item.target === 'gitlab-pages' && item.pathPrefix
+      ? [
+          `if [[ "$FORGE_DEPLOYMENT" == ${shellQuote(item.name)} ]]; then export FORGE_PATH_PREFIX=${shellQuote(item.pathPrefix)}; fi\n`,
+        ]
+      : [],
+  );
+  const native = deployments.length === 1 && fallback?.target !== 'cloudflare-pages';
+  const discover = native && fallback?.target === 'github-pages';
+  if (discover) {
+    select.permissions.pages = 'read';
+    select.steps.push({
+      id: 'pages',
+      name: 'Look up GitHub Pages address',
+      if: "steps.impact.outputs.affected == 'true'",
+      env: { GH_TOKEN: '${{ github.token }}' },
+      run: `if ! jq -e 'length == 1 and first(.[]) == ""' site-urls.json >/dev/null; then exit 0; fi
+url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.html_url // empty' || true)
+echo "url=$url" >> "$GITHUB_OUTPUT"`,
+    });
+  }
+  select.steps.push({
+    id: 'site',
+    if: "steps.impact.outputs.affected == 'true'",
+    env: {
+      FORGE_DEPLOYMENT: '${{ ' + selection.join(' || ') + ' }}',
+      ...(discover && { FORGE_PAGES_URL: '${{ steps.pages.outputs.url }}' }),
+      PUBLISHING: discover ? '${{ ' + jobs.deploy!.if + ' }}' : String(!native),
+    },
+    run: `${prefixes.join('')}if [[ "$PUBLISHING" == true || -n "$FORGE_PAGES_URL" ]]; then
+  url=$(node scripts/site-url.ts)
+else
+  url=$(node --input-type=module -e 'import { publicSiteUrl } from "./scripts/site-url.ts"; console.log(publicSiteUrl().href)')
+fi
+echo "url=$url" >> "$GITHUB_OUTPUT"`,
+  });
+  select.outputs!['site-url'] = '${{ steps.site.outputs.url }}';
+  for (const id of Object.keys(plan)) {
+    const job = jobs[id]!;
+    job.env = { ...job.env, PUBLIC_SITE_URL: '${{ needs.select.outputs.site-url }}' };
+  }
+  jobs.build!.outputs = { 'site-url': '${{ needs.select.outputs.site-url }}' };
+  for (const deployment of deployments) {
+    const job = jobs[deploymentPackageId(deployment)];
+    if (job) job.env!.PUBLIC_SITE_URL = '${{ needs.build.outputs.site-url }}';
+  }
   const targets = deployments.filter(({ syncBranch }) => syncBranch).map(({ sourceBranch }) => sourceBranch);
   if (!targets.length) return workflows;
   const branch = productionDeployment(deployments)!.sourceBranch;
@@ -95,21 +149,8 @@ function renderGithubWorkflows(
       if (workflow.on.push) workflow.on.push.branches = branchFilter;
       if (workflow.on.pull_request) workflow.on.pull_request.branches = branchFilter;
     }
-    const expressionQuote = (value: string) => `'${value.replaceAll("'", "''")}'`;
-    const siteUrl =
-      '${{ ' +
-      deployments
-        .map(
-          (item) =>
-            `(github.ref == ${expressionQuote(`refs/heads/${item.sourceBranch}`)} || github.base_ref == ${expressionQuote(item.sourceBranch)}) && ${expressionQuote(item.url!)}`,
-        )
-        .join(' || ') +
-      ' || ' +
-      expressionQuote(deployments[0]!.url!) +
-      ' }}';
     for (const id of Object.keys(plan)) {
       const job = project.jobs[id]!;
-      job.env = { ...job.env, PUBLIC_SITE_URL: siteUrl };
       for (const step of job.steps)
         if ('uses' in step && step.uses.startsWith('actions/setup-node@')) {
           delete step.with?.cache;
@@ -125,7 +166,9 @@ function renderGithubWorkflows(
         project.jobs[`deploy-${deployment.name}`] = rendered.jobs.deploy;
         const smoke = rendered.jobs['smoke-deployed']!;
         smoke.needs = [`deploy-${deployment.name}`];
-        smoke.env = { PUBLIC_SITE_URL: deployment.url! };
+        for (const step of smoke.steps)
+          if (step.env?.DEPLOYMENT_URL)
+            step.env.DEPLOYMENT_URL = `\${{ needs.deploy-${deployment.name}.outputs.page-url }}`;
         project.jobs[`smoke-${deployment.name}`] = smoke;
       }
       if (deployment.target === 'github-pages' && deployments[0]!.target !== 'github-pages') {
@@ -328,9 +371,6 @@ NODE`,
     if (id === 'deploy') job.needs = deployNeeds;
     job.if = config.primary === 'github' && deployment ? deployCondition : false;
     if (id === 'deploy' && config.deployments !== undefined && deployment) job.environment!.name = deployment.name;
-    if (id === 'deploy' && deployment?.url) job.environment!.url = deployment.url;
-    if (id === 'smoke-deployed' && deployment?.url)
-      for (const step of job.steps) if (step.env?.DEPLOYMENT_URL) step.env.DEPLOYMENT_URL = deployment.url;
     for (const step of job.steps) {
       if ('with' in step && step.with && typeof step.with.path === 'string')
         step.with.path = step.with.path.split('\n').filter(Boolean).map(path).join('\n');
@@ -346,7 +386,8 @@ NODE`,
       if: enabled,
       'runs-on': 'ubuntu-latest',
       permissions: { contents: 'read' },
-      environment: { name: deployment.name, url: deployment.url },
+      environment: { name: deployment.name, url: '${{ needs.build.outputs.site-url }}' },
+      outputs: { 'page-url': '${{ needs.build.outputs.site-url }}' },
       steps: [
         checkout,
         {
@@ -379,7 +420,6 @@ NODE`,
     smoke.if = enabled;
     smoke.steps = [...setup(config.nodeVersion), ...smoke.steps];
     for (const step of smoke.steps) {
-      if (step.env?.DEPLOYMENT_URL) step.env.DEPLOYMENT_URL = deployment.url;
       if ('with' in step && typeof step.with?.path === 'string')
         step.with.path = step.with.path.split('\n').filter(Boolean).map(path).join('\n');
     }

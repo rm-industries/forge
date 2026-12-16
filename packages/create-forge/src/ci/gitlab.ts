@@ -9,7 +9,9 @@ import {
 import {
   deploymentBuildVariables,
   deploymentPackageId,
+  productionDeployment,
   resolveDeployments,
+  type DeploymentEnvironment,
   type ResolvedDeployment,
 } from './deployment.ts';
 import { shellQuote, type CiGenerationOptions } from './generation-options.ts';
@@ -21,6 +23,13 @@ export function createGitlabPipeline(config: CiGenerationOptions, plan: WorkPlan
   return renderGitlabPipeline(config, planSchema.parse(plan), resolveDeployments(config.deployments, config.primary));
 }
 
+function siteVariables(deployment: DeploymentEnvironment) {
+  return {
+    FORGE_DEPLOYMENT: deployment.name,
+    FORGE_PATH_PREFIX: deployment.target === 'gitlab-pages' ? (deployment.pathPrefix ?? '') : '',
+  };
+}
+
 function renderGitlabPipeline(
   config: CiGenerationOptions,
   plan: WorkPlan,
@@ -28,6 +37,7 @@ function renderGitlabPipeline(
 ): z.infer<typeof gitlabPipelineSchema> {
   if (deployments.length > 1) {
     const result = renderGitlabPipeline(config, plan, [deployments[0]!]);
+    const fallback = productionDeployment(deployments) ?? deployments[0]!;
     delete result.deploy;
     delete result['smoke-deployed'];
     for (const id of Object.keys(plan)) {
@@ -39,9 +49,9 @@ function renderGitlabPipeline(
               ...deployments.map((deployment) => ({
                 ...rule,
                 if: `${rule.if ? `(${rule.if}) && ` : ''}($CI_COMMIT_BRANCH == ${JSON.stringify(deployment.sourceBranch)} || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == ${JSON.stringify(deployment.sourceBranch)})`,
-                variables: { PUBLIC_SITE_URL: deployment.url! },
+                variables: siteVariables(deployment),
               })),
-              { ...rule, variables: { PUBLIC_SITE_URL: deployments[0]!.url! } },
+              { ...rule, variables: siteVariables(fallback) },
             ],
       );
       result[id] = job;
@@ -53,14 +63,28 @@ function renderGitlabPipeline(
       if (rendered.deploy) {
         result[`deploy-${deployment.name}`] = rendered.deploy;
         const smoke = gitlabJobSchema.parse(rendered['smoke-deployed']);
-        smoke.needs = [{ job: `deploy-${deployment.name}`, artifacts: false }];
-        smoke.variables = { ...smoke.variables, PUBLIC_SITE_URL: deployment.url! };
+        smoke.needs = [{ job: `deploy-${deployment.name}`, artifacts: true }];
         result[`smoke-${deployment.name}`] = smoke;
       }
     }
     result.stages = [...new Set([...result.stages, 'deploy', 'smoke'])];
     return gitlabPipelineSchema.parse(result);
   }
+  const [deployment] = deployments;
+  const report = `${config.directory}/deployment.env`;
+  const discover =
+    deployment?.target === 'gitlab-pages' && !deployment.pathPrefix && (config.deployments?.length ?? 1) === 1;
+  const secondaryGithubPages = deployment?.target === 'github-pages' && !deployment.url;
+  const resolveUrl = [
+    discover ? 'export FORGE_PAGES_URL="$CI_PAGES_URL"' : 'unset FORGE_PAGES_URL',
+    `PUBLIC_SITE_URL="$(node scripts/site-url.ts${secondaryGithubPages ? ' --configured' : ''})"`,
+    secondaryGithubPages
+      ? 'if [ -n "$PUBLIC_SITE_URL" ]; then export PUBLIC_SITE_URL; else unset PUBLIC_SITE_URL; fi'
+      : 'export PUBLIC_SITE_URL',
+  ];
+  const publishing = deployment && config.primary === 'gitlab';
+  const saveUrl = String.raw`printf 'DEPLOYMENT_URL=%s\n' "$PUBLIC_SITE_URL" > deployment.env`;
+  const deployArtifacts = { paths: [report], when: 'on_success', expire_in: '7 days', reports: { dotenv: report } };
   const depth = (id: string): number => Math.max(-1, ...plan[id]!.needs.map(depth)) + 1;
   const workStageNames = ['validate', 'build', 'verify'];
   const stageName = (level: number) => workStageNames[level] ?? `verify-${level - 1}`;
@@ -108,6 +132,7 @@ function renderGitlabPipeline(
     jobs[id] = gitlabJobSchema.parse({
       image: `node:${config.nodeVersion}`,
       stage: stage(id),
+      ...(deployment ? { before_script: [`cd ${shellQuote(config.directory)}`, 'npm ci', ...resolveUrl] } : {}),
       // Jobs without rules are excluded from merge requests despite workflow admission.
       rules:
         id === 'lighthouse'
@@ -115,9 +140,12 @@ function renderGitlabPipeline(
           : selectedRules,
       needs: work.needs.map((job) => ({ job, artifacts: true })),
       // Node containers run as root; scope Chrome's flag to GitLab Lighthouse jobs.
-      ...(id === 'lighthouse'
-        ? { variables: { LHCI_COLLECT__SETTINGS__CHROME_FLAGS: '--no-sandbox --disable-dev-shm-usage --disable-gpu' } }
-        : {}),
+      variables: {
+        ...(deployment ? siteVariables(deployment) : {}),
+        ...(id === 'lighthouse'
+          ? { LHCI_COLLECT__SETTINGS__CHROME_FLAGS: '--no-sandbox --disable-dev-shm-usage --disable-gpu' }
+          : {}),
+      },
       script: [
         ...(work.browsers.length
           ? [
@@ -131,6 +159,7 @@ function renderGitlabPipeline(
               `export CHROME_PATH="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; process.stdout.write(chromium.executablePath());')"`,
             ]
           : []),
+        ...(id === 'build' && publishing ? [saveUrl] : []),
         ...commands.map((command) =>
           id === 'browser-tests'
             ? `if [ "$CI_PIPELINE_SOURCE" = "schedule" ] || [ "$CI_PIPELINE_SOURCE" = "web" ] || [ "$CI_PIPELINE_SOURCE" = "parent_pipeline" ]; then ${command}; else ${command} -- --project=chromium; fi`
@@ -140,9 +169,13 @@ function renderGitlabPipeline(
       ...(work.artifacts.length || reports
         ? {
             artifacts: {
-              paths: [...new Set([...work.artifacts, ...(reports ? ['test-results'] : [])])].map(
-                (path) => `${config.directory}/${path}`,
-              ),
+              paths: [
+                ...new Set([
+                  ...work.artifacts,
+                  ...(id === 'build' && publishing ? ['deployment.env'] : []),
+                  ...(reports ? ['test-results'] : []),
+                ]),
+              ].map((path) => `${config.directory}/${path}`),
               when: id === 'build' ? 'on_success' : 'always',
               expire_in: '7 days',
               ...(reports ? { reports } : {}),
@@ -151,7 +184,6 @@ function renderGitlabPipeline(
         : {}),
     });
   }
-  const [deployment] = deployments;
   const nativePages = config.deployments === undefined || deployment?.target === 'gitlab-pages';
   const sourceBranch =
     config.deployments === undefined ? '$CI_DEFAULT_BRANCH' : JSON.stringify(deployment?.sourceBranch ?? 'main');
@@ -174,9 +206,9 @@ function renderGitlabPipeline(
       stage: stage('validate-build'),
       needs: [{ job: 'build', artifacts: false }],
       rules: deployRules,
-      variables,
-      script: ['npm run build', 'npm run validate:build'],
-      artifacts: { paths: [`${config.directory}/dist`], when: 'on_success', expire_in: '7 days' },
+      variables: { ...variables, ...siteVariables(deployment!) },
+      script: [...resolveUrl, saveUrl, 'npm run build', 'npm run validate:build'],
+      artifacts: { paths: [`${config.directory}/dist`, report], when: 'on_success', expire_in: '7 days' },
     });
   }
   if (nativePages) {
@@ -186,7 +218,7 @@ function renderGitlabPipeline(
       ...(deployment ? { resource_group: `${deployment.name}-${deployment.target}` } : {}),
       before_script: [],
       needs: deployNeeds,
-      script: [`test -f ${shellQuote(`${config.directory}/dist/index.html`)}`],
+      script: [`test -s ${shellQuote(report)}`, `test -f ${shellQuote(`${config.directory}/dist/index.html`)}`],
       rules: deployRules,
       pages: {
         publish: `${config.directory}/dist`,
@@ -196,28 +228,9 @@ function renderGitlabPipeline(
       },
       environment: {
         name: config.deployments === undefined ? 'gitlab-pages' : deployment!.name,
-        url: deployment?.url ?? '$CI_PAGES_URL',
+        url: '$DEPLOYMENT_URL',
       },
-      artifacts: { paths: [`${config.directory}/dist`], when: 'on_success', expire_in: '7 days' },
-    });
-    jobs['smoke-deployed'] = gitlabJobSchema.parse({
-      image: `node:${config.nodeVersion}`,
-      stage: 'smoke',
-      timeout: '10m',
-      needs: [{ job: 'deploy', artifacts: false }],
-      rules: deployRules,
-      ...(deployment?.url ? { variables: { DEPLOYMENT_URL: deployment.url } } : {}),
-      script: [
-        deployment?.url ? 'test -n "$DEPLOYMENT_URL"' : 'test -n "$CI_PAGES_URL"',
-        'npx playwright install --with-deps chromium',
-        deployment?.url ? 'npm run test:smoke' : 'DEPLOYMENT_URL="$CI_PAGES_URL" npm run test:smoke',
-      ],
-      artifacts: {
-        paths: [`${config.directory}/playwright-report`, `${config.directory}/test-results`],
-        when: 'always',
-        expire_in: '7 days',
-        reports: { junit: `${config.directory}/test-results/smoke.xml` },
-      },
+      artifacts: { ...deployArtifacts, paths: [`${config.directory}/dist`, report] },
     });
   }
   if (deployment?.target === 'cloudflare-pages') {
@@ -228,22 +241,25 @@ function renderGitlabPipeline(
       before_script: [`cd ${shellQuote(config.directory)}`],
       needs: deployNeeds,
       rules: deployRules,
-      environment: { name: deployment.name, url: deployment.url },
+      environment: { name: deployment.name, url: '$DEPLOYMENT_URL' },
+      artifacts: deployArtifacts,
       variables: { WRANGLER_SEND_METRICS: 'false' },
       script: [
+        'test -s deployment.env',
         verifyCloudflareArtifact,
         installCloudflareTool,
         cloudflareProjectCheckCommand(deployment),
         cloudflareDeployCommand(deployment),
       ],
     });
+  }
+  if (jobs.deploy) {
     jobs['smoke-deployed'] = gitlabJobSchema.parse({
       image: `node:${config.nodeVersion}`,
       stage: 'smoke',
       timeout: '10m',
-      needs: [{ job: 'deploy', artifacts: false }],
+      needs: [{ job: 'deploy', artifacts: true }],
       rules: deployRules,
-      variables: { DEPLOYMENT_URL: deployment.url },
       script: ['test -n "$DEPLOYMENT_URL"', 'npx playwright install --with-deps chromium', 'npm run test:smoke'],
       artifacts: {
         paths: [`${config.directory}/playwright-report`, `${config.directory}/test-results`],

@@ -70,6 +70,7 @@ test('documents Cloudflare branch environments and credential scope', () => {
     'environment',
   ])
     expect(guide).toContain(expected);
+  expect(guide).not.toContain('https://staging.example.com');
   expect(guide).not.toContain('Premium');
 });
 

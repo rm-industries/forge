@@ -48,7 +48,7 @@ provider-specific requirements.
 ## Make the site yours
 
 Edit `src/config/site.ts` for the name, description, author, repository, navigation,
-and sharing image. Set the canonical default in `astro.config.ts`; the existing
+and sharing image. Set the canonical default in `site-urls.json`; the existing
 `PUBLIC_SITE_URL` override selects environment-specific deployment settings. Replace the assets under `public/`
 and customize `src/pages/index.astro` and `src/pages/about.astro`.
 

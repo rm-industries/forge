@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { access, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -36,6 +37,23 @@ const exists = async (path: string) => {
 const runGenerator = async (executable: string, cwd: string, args: string[], environment = process.env) => {
   return execute(executable, args, { cwd, env: environment, maxBuffer: 10 * 1024 * 1024 });
 };
+
+async function gitlabBuildUrl(cwd: string, variables: Record<string, string> = {}) {
+  const { build } = parse(await readFile(join(cwd, '.gitlab-ci.yml'), 'utf8'));
+  const { stdout } = await execute(
+    'sh',
+    [
+      '-ec',
+      [
+        'npm() { if [ "$*" = "run build" ]; then echo "$PUBLIC_SITE_URL"; fi; }',
+        ...build.before_script,
+        ...build.script,
+      ].join('\n'),
+    ],
+    { cwd, env: { PATH: process.env.PATH, ...build.variables, ...variables } },
+  );
+  return stdout.trim();
+}
 
 const publisherTypes = { person: 'Person', organization: 'Organization', 'local-business': 'LocalBusiness' };
 const jsonLdPattern = /<script type="application\/ld\+json">([^<]+)<\/script>/u;
@@ -358,7 +376,39 @@ try {
     throw new Error('npm ci changed the consumer lock');
   await assertCmsPublishMode(defaultDirectory, 'simple');
   await execute('npm', ['run', 'quality:core'], { cwd: defaultDirectory, maxBuffer: 20 * 1024 * 1024 });
+  const map = join(defaultDirectory, 'site-urls.json');
+  const productionSite = 'https://production.example.org/';
+  const stagingSite = 'https://staging.example.org/';
+  await writeFile(map, JSON.stringify({ staging: stagingSite, production: productionSite }));
+  const { stdout: defaultSite } = await execute(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      "const { getViteConfig } = await import('astro/config'); const { define } = await getViteConfig({})({ command: 'serve', mode: 'production' }); console.log(JSON.parse(define['import.meta.env.SITE']));",
+    ],
+    { cwd: defaultDirectory },
+  );
+  if (defaultSite.trim().split(lineEndingPattern).at(-1) !== productionSite)
+    throw new Error('Local builds must prefer production even when listed second.');
+  const changedSite = 'https://www.changed.example/nested/site/';
+  await writeFile(map, JSON.stringify({ staging: stagingSite, production: changedSite }));
   await execute('npm', ['run', 'build'], { cwd: defaultDirectory, maxBuffer: 20 * 1024 * 1024 });
+  const readOutput = (file: string) => readFile(join(defaultDirectory, 'dist', file), 'utf8');
+  const home = await readOutput('index.html');
+  const graph = JSON.parse(/<script type="application\/ld\+json">([^<]+)<\/script>/u.exec(home)?.[1] ?? '{}') as {
+    '@graph'?: Array<{ '@type': string; url?: string }>;
+  };
+  const publicLinks = {
+    canonical: /<link rel="canonical" href="([^"]+)"/u.exec(home)?.[1],
+    social: /<meta property="og:url" content="([^"]+)"/u.exec(home)?.[1],
+    website: graph['@graph']?.find((node) => node['@type'] === 'WebSite')?.url,
+    channel: /<link>([^<]+)<\/link>/u.exec(await readOutput('rss.xml'))?.[1],
+    sitemap: /<loc>([^<]+)<\/loc>/u.exec(await readOutput('sitemap-0.xml'))?.[1],
+  };
+  for (const [source, address] of Object.entries(publicLinks)) {
+    if (address !== changedSite) throw new Error(`Missing updated public URL in ${source}`);
+  }
   await execute('npm', ['run', 'validate:build'], { cwd: defaultDirectory, maxBuffer: 20 * 1024 * 1024 });
 
   for (const output of ['admin/index.html', 'articles/index.html', 'about/index.html', 'rss.xml']) {
@@ -414,11 +464,9 @@ try {
     if (!explicitConfig.includes(value)) throw new Error(`Explicit fixture is missing ${JSON.stringify(value)}.`);
   }
 
-  const explicitAstroConfig = await readFile(join(explicitDirectory, 'astro.config.ts'), 'utf8');
   if (
-    /publicSite = normalizePublicSite\(process\.env\.PUBLIC_SITE_URL \?\? '([^']+)'\);/u.exec(
-      explicitAstroConfig,
-    )?.[1] !== 'https://explicit.example.com/'
+    JSON.parse(await readFile(join(explicitDirectory, 'site-urls.json'), 'utf8')).production !==
+    'https://explicit.example.com/'
   )
     throw new Error('Explicit fixture must configure its public URL at the Astro boundary.');
 
@@ -575,6 +623,19 @@ try {
     (await exists(join(gitlabDirectory, '.github/workflows/project.yml')))
   )
     throw new Error('GitLab bootstrap did not select the requested provider');
+  const discovered = 'https://example.gitlab.io/site/';
+  if ((await gitlabBuildUrl(gitlabDirectory, { CI_PAGES_URL: discovered })) !== discovered)
+    throw new Error('The GitLab build must discover its Pages address.');
+  await writeFile(
+    join(gitlabDirectory, 'site-urls.json'),
+    JSON.stringify({ production: 'https://www.example.org/a/b/' }),
+  );
+  if (
+    (await gitlabBuildUrl(gitlabDirectory, { CI_PAGES_URL: discovered })) !== 'https://www.example.org/a/b/' ||
+    (await readFile(join(gitlabDirectory, 'deployment.env'), 'utf8')) !==
+      'DEPLOYMENT_URL=https://www.example.org/a/b/\n'
+  )
+    throw new Error('The GitLab build and deployment report must prefer the edited address.');
   await assertDependabotLabelGuide(gitlabDirectory, gitlabDirectory, false);
   if (gitlabRun.stdout.includes('Dependabot labels'))
     throw new Error('GitLab-only bootstrap output must not point to GitHub label setup.');
@@ -686,17 +747,17 @@ try {
   >;
   if (!prefixedValidation.build?.rules?.some((rule) => !rule.when || rule.when === 'on_success'))
     throw new Error('Single-environment GitLab consumer jobs must admit workflow-approved merge requests.');
-  const prefixedAstroConfig = await readFile(join(prefixedPagesDirectory, 'astro.config.ts'), 'utf8');
   if (
     prefixedPipeline.deploy.pages.path_prefix !== 'staging' ||
     prefixedPipeline.deploy.pages.expire_in !== 'never' ||
-    prefixedPipeline.deploy.environment.url !== prefixedPagesUrl ||
-    /publicSite = normalizePublicSite\(process\.env\.PUBLIC_SITE_URL \?\? '([^']+)'\);/u.exec(
-      prefixedAstroConfig,
-    )?.[1] !== prefixedPagesUrl
+    prefixedPipeline.deploy.environment.url !== '$DEPLOYMENT_URL' ||
+    JSON.parse(await readFile(join(prefixedPagesDirectory, 'site-urls.json'), 'utf8')).staging !== prefixedPagesUrl
   ) {
     throw new Error('Prefixed Pages must preserve the persistent prefix and matching site/deployment URL.');
   }
+
+  await writeFile(join(prefixedPagesDirectory, 'site-urls.json'), JSON.stringify({ staging: discovered }));
+  await assert.rejects(gitlabBuildUrl(prefixedPagesDirectory), /path prefix/u);
 
   const cloudflareDirectory = join(projectsDirectory, 'cloudflare-site');
   const cloudflareRun = await runGenerator(executable, projectsDirectory, [
@@ -773,6 +834,25 @@ try {
     }
   }
 
+  const cloudflareRules = parse(gitlabCloudflare).build.rules;
+  await writeFile(
+    join(cloudflareDirectory, 'site-urls.json'),
+    JSON.stringify(
+      {
+        production: 'https://example-site.pages.dev',
+        staging: 'https://new.example.org/site/test/',
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+  if (
+    (await gitlabBuildUrl(cloudflareDirectory, cloudflareRules[1].variables)) !==
+      'https://new.example.org/site/test/' ||
+    (await gitlabBuildUrl(cloudflareDirectory, cloudflareRules[0].variables)) !== 'https://example-site.pages.dev/'
+  )
+    throw new Error('Changing staging must leave the production build URL intact.');
+
   const cloudflareLock = JSON.parse(await readFile(join(cloudflareDirectory, 'package-lock.json'), 'utf8')) as {
     packages: Record<string, { version?: string; integrity?: string; devDependencies?: Record<string, string> }>;
   };
@@ -797,10 +877,13 @@ try {
   for (const output of ['404.html', 'sitemap-index.xml']) {
     await access(join(cloudflareDirectory, 'dist', output));
   }
-  const stagingUrl = 'https://staging.example.com/preview/';
+  const stagingUrl = 'https://updated.example.com/nested/preview/';
+  const mapPath = join(cloudflareDirectory, 'site-urls.json');
+  const urls = JSON.parse(await readFile(mapPath, 'utf8'));
+  await writeFile(mapPath, JSON.stringify({ ...urls, staging: stagingUrl }));
   await execute('npm', ['run', 'build'], {
     cwd: cloudflareDirectory,
-    env: { ...process.env, PUBLIC_SITE_URL: stagingUrl },
+    env: { ...process.env, FORGE_DEPLOYMENT: 'staging' },
     maxBuffer: 10 * 1024 * 1024,
   });
   await runGenerator('npm', cloudflareDirectory, ['run', 'typecheck']);
@@ -814,7 +897,7 @@ try {
 import { preview } from 'astro';
 const server = await preview({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
 try {
-  const path = new URL(process.env.PUBLIC_SITE_URL).pathname;
+  const path = new URL('${stagingUrl}').pathname;
   const response = await fetch(\`http://127.0.0.1:\${server.port}\${path}\`, { redirect: 'error' });
   if (!response.ok) throw new Error(\`Preview returned \${response.status} for \${path}.\`);
   process.stdout.write(await response.text());
@@ -825,7 +908,7 @@ try {
     ],
     {
       cwd: cloudflareDirectory,
-      env: { ...process.env, PUBLIC_SITE_URL: stagingUrl },
+      env: { ...process.env, FORGE_DEPLOYMENT: 'staging' },
       timeout: 30_000,
     },
   );
@@ -842,14 +925,14 @@ try {
     ],
     {
       cwd: cloudflareDirectory,
-      env: { ...process.env, PUBLIC_SITE_URL: stagingUrl },
+      env: { ...process.env, FORGE_DEPLOYMENT: 'staging' },
     },
   );
   const selectedSettings = JSON.parse(selectedNodeUrl.trim().split('\n').at(-1) ?? 'null') as {
     site?: string;
     base?: string;
   };
-  if (selectedSettings.site !== stagingUrl || selectedSettings.base !== '/preview/')
+  if (selectedSettings.site !== stagingUrl || selectedSettings.base !== '/nested/preview/')
     throw new Error('Node-based browser and Lighthouse tooling must use the same selected canonical URL.');
   const { stdout: wranglerVersion } = await execute(
     process.execPath,

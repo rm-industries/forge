@@ -1,7 +1,12 @@
 import type { APIRequest, Request } from '@playwright/test';
 
 export async function createSmokeClient(request: APIRequest, deploymentUrl: string, env = process.env) {
-  const origin = new URL(deploymentUrl).origin;
+  const trusted = env.FORGE_SMOKE_TRUSTED_ORIGIN ?? '';
+  if (!/^https:\/\/[^/\\\s@?#]+\/?$/iu.test(trusted) || !URL.canParse(trusted)) {
+    throw new Error('Untrusted smoke origin');
+  }
+  const origin = new URL(trusted).origin;
+  if (new URL(deploymentUrl).origin !== origin) throw new Error('Untrusted smoke origin');
   const names = env.FORGE_SMOKE_HEADERS!.split(',');
   const extraHTTPHeaders = Object.fromEntries(
     names.map((name, index) => {

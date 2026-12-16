@@ -233,7 +233,7 @@ const createStarterTemplate = async (fixture: string, starter: keyof typeof star
     join(template, 'src', 'config', 'site.ts'),
     `export const site = {\n  name: '${templateTokens.siteName}',\n  description: '${templateTokens.description}',\n  author: '${templateTokens.author}',\n  repository: '${templateTokens.repository}',\n  kind: '${templateTokens.publisher}',\n${cms}};\n`,
   );
-  await writeFile(join(template, 'astro.config.ts'), `export default { site: '${templateTokens.url}' };\n`);
+  await writeFile(join(template, 'site-urls.json'), '{}');
   await writeFile(join(template, '.github', 'dependabot.yml'), `directory: ${templateTokens.dependabotDirectory}\n`);
   return template;
 };

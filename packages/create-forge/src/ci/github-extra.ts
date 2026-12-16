@@ -18,10 +18,10 @@ export function createGithubExtras(
         },
         environment: {
           name: 'github-pages',
-          url: '${{ steps.deployment.outputs.page_url }}',
+          url: '${{ needs.build.outputs.site-url }}',
         },
         outputs: {
-          'page-url': '${{ steps.deployment.outputs.page_url }}',
+          'page-url': '${{ needs.build.outputs.site-url }}',
         },
         steps: [
           {

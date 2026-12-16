@@ -263,17 +263,18 @@ GitLab Pages environments need distinct prefixes (one can use the root deploymen
 GitHub Pages supports one destination per repository.
 
 GitHub branch names must be distinct ignoring case, including `main`.
-`PUBLIC_SITE_URL` selects the branch's canonical URL and build base path.
+`FORGE_DEPLOYMENT` selects the branch's entry in `site-urls.json`.
 Browser and Lighthouse checks use a production-like build. If either deployment
 flag is false, CI builds and validates a separate artifact for deployment.
 Deploy and smoke jobs are named by environment, use the validated artifact, and run
 only for their selected source branch on the primary CI. Pull/merge requests validate
-against their target branch's URL but do not deploy. Other branches use the first
-configured environment's URL. Local development also defaults to the first URL;
-override `PUBLIC_SITE_URL` to exercise another environment locally.
+against their target branch's URL but do not deploy. Locally, Astro prefers
+`production`, then the first key. Forge puts the environment on `main` first.
+Set `FORGE_DEPLOYMENT` to select a key or override the address temporarily with
+`PUBLIC_SITE_URL`. An unknown key still fails. Local overrides allow HTTP on localhost.
 
-Both CI definitions remain ordinary consumer-owned YAML. To change environments
-later, edit their URL selection, branch conditions and named deploy/smoke jobs.
+Edit addresses in `site-urls.json`. Keep branch conditions and named deploy/smoke
+jobs in the consumer-owned YAML.
 
 Generated sites include deployment setup in their `README.md` with their selected environments, source
 branches, primary CI, workflow locations and provider setup requirements. The guide
@@ -305,6 +306,8 @@ does not depend on argument order or query the remote default branch.
   On GitLab use masked, protected variables scoped to the exact environment.
   Reserve the `CI_` prefix for predefined GitLab variables. Restrict
   access to the deployment branch. Never paste credentials into the command.
+  Set `SMOKE_TRUSTED_ORIGIN` alongside those secrets to the approved HTTPS
+  origin without a path. Verify and reauthorize host or port changes separately.
 - `syncBranch` defaults to false. Enable it on a non-production deployment
   with a separate production source and GitHub as primary CI. Allow Actions to
   create pull requests. Production pushes open or reuse a sync PR into staging.
