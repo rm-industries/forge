@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { FixedColorScheme } from '../../src/theme-setup/shared.ts';
 import type { ThemeSiteContext } from '../test-generated-themes.ts';
+import { editFile, expectSiteChecks } from './shared.ts';
 
 /** A daisyUI theme generator CSS export (double quotes, bare hues) renamed to the default palette. */
 const generatedPalette = `@plugin "daisyui/theme" {
@@ -153,17 +155,6 @@ const generatorExport = (name: string) =>
 
 const generatorSettings = /name: "mytheme";\n {2}default: false;\n {2}prefersdark: false;\n {2}color-scheme: "\w+";/u;
 
-/** Replaces exactly one occurrence, failing when the generated file no longer has the documented text. */
-const editFile = (path: string, edits: Array<[string | RegExp, string]>) => {
-  let source = readFileSync(path, 'utf8');
-  for (const [fragment, replacement] of edits) {
-    const updated = source.replace(fragment, () => replacement);
-    assert.notEqual(updated, source, `${path} has no ${fragment}`);
-    source = updated;
-  }
-  writeFileSync(path, source);
-};
-
 /** Runs the unit tests, which must name the hex equivalent of the new palette's base-100, then sets it. */
 const settleBrowserColor = (site: string, placeholder: string, expected: string, { siteScript }: ThemeSiteContext) => {
   const stale = siteScript(site, 'test:unit');
@@ -171,17 +162,6 @@ const settleBrowserColor = (site: string, placeholder: string, expected: string,
   const reported = /Expected: "(#[\da-f]{6})"/u.exec(stale.output)?.[1];
   assert.equal(reported, expected, `the settings test must name ${expected}:\n${stale.output}`);
   editFile(join(site, 'src/themes/site-theme.ts'), [[`browserColor: '${placeholder}'`, `browserColor: '${reported}'`]]);
-};
-
-/** After documented edits, the site's static checks, unit tests, build and shipped browser specs pass again. */
-const expectSiteChecks = (site: string, label: string, { expectPass, siteScript }: ThemeSiteContext) => {
-  expectPass(siteScript(site, 'quality:static'), `${label} quality:static`);
-  expectPass(siteScript(site, 'test:coverage'), `${label} test:coverage`);
-  expectPass(siteScript(site, 'build'), `${label} build`);
-  expectPass(
-    siteScript(site, 'test:e2e:prebuilt', ['--project=chromium', 'tests/theme.spec.ts', 'tests/accessibility.spec.ts']),
-    `${label} theme and accessibility specs`,
-  );
 };
 
 const addition = {
@@ -209,7 +189,7 @@ const addition = {
  * copy the browser color the unit tests report. No Forge rerun; the site's own theme spec then expects two palettes.
  */
 export const verifyCustomSchemeAddition =
-  (colorScheme: 'light' | 'dark') => (site: string, context: ThemeSiteContext) => {
+  (colorScheme: FixedColorScheme) => (site: string, context: ThemeSiteContext) => {
     const step = addition[colorScheme];
     expectSiteChecks(site, `custom ${colorScheme}-only`, context);
     const guide = readFileSync(join(site, 'docs/guides/themes-and-accessibility.md'), 'utf8');
