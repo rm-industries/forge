@@ -73,8 +73,9 @@ To follow the operating-system preference instead, register a ${otherScheme[colo
 
 1. copy \`src/themes/catppuccinTheme.${kept}.ts\` to
    \`src/themes/catppuccinTheme.${added}.ts\` and change \`'${kept}'\` to \`'${added}'\` in it;
-2. add \`@plugin '../themes/catppuccinTheme.${added}.ts';\` to \`src/styles/global.css\`; and
-3. in \`src/themes/site-theme.ts\`, ${steps} and add \`'${added}'\` to \`selectableThemes\`.
+2. add \`@plugin '../themes/catppuccinTheme.${added}.ts';\` to \`src/styles/global.css\`;
+3. in \`src/themes/site-theme.ts\`, ${steps} and add \`'${added}'\` to \`selectableThemes\`; and
+4. run \`npm run format:fix\`.
 
 Latte must be the first entry and Mocha the second. The browser theme color,
 manifest, and \`color-scheme\` metadata follow \`siteThemes\`.
