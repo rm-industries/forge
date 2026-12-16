@@ -371,20 +371,25 @@ try {
     ],
     { cwd: defaultDirectory },
   );
-  if (!defaultSite.trim().endsWith(productionSite))
+  if (defaultSite.trim().split(lineEndingPattern).at(-1) !== productionSite)
     throw new Error('Local builds must prefer production even when listed second.');
   const changedSite = 'https://www.changed.example/nested/site/';
   await writeFile(map, JSON.stringify({ staging: stagingSite, production: changedSite }));
   await execute('npm', ['run', 'build'], { cwd: defaultDirectory, maxBuffer: 20 * 1024 * 1024 });
-  for (const file of ['index.html', 'rss.xml', 'sitemap-0.xml']) {
-    const output = await readFile(join(defaultDirectory, 'dist', file), 'utf8');
-    if (!output.includes(changedSite)) throw new Error(`Missing updated public URL in ${file}`);
-    if (file === 'index.html') {
-      for (const tag of ['rel="canonical"', 'property="og:url"', 'type="application/ld+json"']) {
-        if (!output.split(tag)[1]?.split('</')[0]?.includes(changedSite))
-          throw new Error(`Missing updated URL in ${tag}`);
-      }
-    }
+  const readOutput = (file: string) => readFile(join(defaultDirectory, 'dist', file), 'utf8');
+  const home = await readOutput('index.html');
+  const graph = JSON.parse(/<script type="application\/ld\+json">([^<]+)<\/script>/u.exec(home)?.[1] ?? '{}') as {
+    '@graph'?: Array<{ '@type': string; url?: string }>;
+  };
+  const publicLinks = {
+    canonical: /<link rel="canonical" href="([^"]+)"/u.exec(home)?.[1],
+    social: /<meta property="og:url" content="([^"]+)"/u.exec(home)?.[1],
+    website: graph['@graph']?.find((node) => node['@type'] === 'WebSite')?.url,
+    channel: /<link>([^<]+)<\/link>/u.exec(await readOutput('rss.xml'))?.[1],
+    sitemap: /<loc>([^<]+)<\/loc>/u.exec(await readOutput('sitemap-0.xml'))?.[1],
+  };
+  for (const [source, address] of Object.entries(publicLinks)) {
+    if (address !== changedSite) throw new Error(`Missing updated public URL in ${source}`);
   }
   await execute('npm', ['run', 'validate:build'], { cwd: defaultDirectory, maxBuffer: 20 * 1024 * 1024 });
 
