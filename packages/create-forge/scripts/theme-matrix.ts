@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 
 import { validateInternalLinks } from '../../../scripts/validate-documentation.ts';
 import { filesMatching } from '../src/theme-setup/project-files.ts';
+import { twoModeWording } from '../src/theme-setup/shared-docs.ts';
 import { catppuccinEntries } from './theme-matrix/catppuccin.ts';
 import { customEntries } from './theme-matrix/custom.ts';
 import type { ThemeMatrixEntry } from './theme-matrix/types.ts';
@@ -88,6 +89,13 @@ const assertEntry = async (directory: string, entry: ThemeMatrixEntry) => {
   for (const [path, phrases] of Object.entries(entry.docPhrases ?? {})) {
     const markdown = await readFile(join(directory, path), 'utf8');
     for (const phrase of phrases) if (!markdown.includes(phrase)) fail(`${path} is missing "${phrase}"`);
+  }
+  if (!followsSystem) {
+    const twoModeDocs = await filesMatching(directory, twoModeWording, {
+      skipDirectories: ignoredDirectories,
+      include: (path) => path.endsWith('.md'),
+    });
+    if (twoModeDocs.length) fail(`a fixed scheme's ${twoModeDocs.join(', ')} describe two color schemes`);
   }
   if (entry.forbidden) {
     const offending = await filesMatching(directory, entry.forbidden, { skipDirectories: ignoredDirectories });

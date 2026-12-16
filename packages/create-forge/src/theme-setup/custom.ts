@@ -73,6 +73,6 @@ export const customPreset: ThemePreset = {
       ["    'Catppuccin',\n"],
       ["    'Macchiato',\n", "    'oklch',\n"],
     ]);
-    await tailorDocs(projectRoot, customDocs(colorScheme));
+    await tailorDocs(projectRoot, colorScheme, customDocs(colorScheme));
   },
 };

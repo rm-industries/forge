@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import { editProjectFile, resolveThemeSetup, themeExclusions } from './theme-setup';
+import { filesMatching } from './theme-setup/project-files.ts';
+import { twoModeWording } from './theme-setup/shared-docs.ts';
 import { starters, usePackagedStarters } from './theme-setup/test-projects.ts';
 
 const { packaged, generate } = usePackagedStarters('forge-theme-setup-test');
@@ -33,6 +35,24 @@ describe.each(starters)('Catppuccin system setup for the %s starter', (starter) 
 
     expect(themeExclusions(setup)).toEqual([]);
     expect(await snapshot(await generate(starter, setup))).toEqual(await snapshot(packaged[starter]));
+  });
+});
+
+describe.each(starters)('fixed color schemes for the %s starter', (starter) => {
+  test.each([
+    { theme: 'catppuccin', colorScheme: 'light' },
+    { theme: 'catppuccin', colorScheme: 'dark' },
+    { theme: 'custom', colorScheme: 'light' },
+    { theme: 'custom', colorScheme: 'dark' },
+  ] as const)('$theme $colorScheme-only documentation describes one color scheme', async (setup) => {
+    const project = await generate(starter, setup);
+    expect(await filesMatching(project, twoModeWording, { include: (path) => path.endsWith('.md') })).toEqual([]);
+  });
+
+  test('the packaged system documentation uses the two-scheme wording the check looks for', async () => {
+    expect(
+      await filesMatching(packaged[starter], twoModeWording, { include: (path) => path.endsWith('.md') }),
+    ).not.toEqual([]);
   });
 });
 

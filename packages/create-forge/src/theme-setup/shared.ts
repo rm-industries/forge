@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import type { GeneratorOptions } from '../options';
 import { catppuccinDocs } from './catppuccin-docs.ts';
+import { schemeDocs } from './shared-docs.ts';
 
 export type ThemeName = NonNullable<GeneratorOptions['theme']>;
 export type ColorScheme = NonNullable<GeneratorOptions['colorScheme']>;
@@ -55,17 +56,29 @@ export const editProjectFile = async (
   await writeFile(file, source);
 };
 
-/** Replaces each packaged Catppuccin system doc region with the preset's text for the selected setup. */
-export const tailorDocs = async (projectRoot: string, docs: ThemeDocs) => {
+/**
+ * Replaces each packaged Catppuccin system doc region with the preset's text for the selected setup, and in
+ * light-only and dark-only setups the preset-independent lines that name both color schemes.
+ */
+export const tailorDocs = async (projectRoot: string, colorScheme: ColorScheme, docs: ThemeDocs) => {
   const system = catppuccinDocs('system');
-  await editProjectFile(projectRoot, 'docs/guides/themes-and-accessibility.md', [[system.guide, docs.guide]]);
+  const [systemSchemes, schemes] = [schemeDocs('system'), schemeDocs(colorScheme)];
+  const fixed = colorScheme !== 'system';
+  await editProjectFile(projectRoot, 'docs/guides/themes-and-accessibility.md', [
+    [system.guide, docs.guide],
+    ...(fixed ? [[systemSchemes.reviewStep, schemes.reviewStep] as [string, string]] : []),
+  ]);
   await editProjectFile(projectRoot, 'AGENTS.md', [[system.agents, docs.agents]]);
-  await editProjectFile(projectRoot, 'docs/accessibility-checklist.md', [[system.checklist, docs.checklist]]);
+  await editProjectFile(projectRoot, 'docs/accessibility-checklist.md', [
+    [system.checklist, docs.checklist],
+    ...(fixed ? [[systemSchemes.focusIndicator, schemes.focusIndicator] as [string, string]] : []),
+  ]);
   // The minimal starter's README links to the guide instead of describing themes.
   if ((await readFile(join(projectRoot, 'README.md'), 'utf8')).includes('\n## Styling and themes\n')) {
     await editProjectFile(projectRoot, 'README.md', [
       [system.readme, docs.readme],
       [system.layoutNote, docs.layoutNote],
+      ...(fixed ? [[systemSchemes.browserTests, schemes.browserTests] as [string, string]] : []),
     ]);
   }
 };

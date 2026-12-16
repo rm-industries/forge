@@ -25,6 +25,6 @@ export const catppuccinPreset: ThemePreset = {
       ],
     ]);
     await editProjectFile(projectRoot, 'cspell.config.ts', [["    'Macchiato',\n"]]);
-    await tailorDocs(projectRoot, catppuccinDocs(colorScheme));
+    await tailorDocs(projectRoot, colorScheme, catppuccinDocs(colorScheme));
   },
 };
