@@ -186,6 +186,9 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
     if (deployments.some((deployment) => deployment.target === 'gitlab-pages' && deployment.pathPrefix))
       sections.push(
         '',
+        'To check the URL locally, set `FORGE_DEPLOYMENT` to the deployment name and',
+        '`FORGE_PATH_PREFIX` to its GitLab `path_prefix`, then run `node scripts/site-url.ts`.',
+        '',
         'Prefixed Pages requires Premium or Ultimate and an available parallel deployment slot.',
         'The generated Pages expiry is `never`, keeping these environments persistent. Avoid',
         'prefixes that shadow routes in the root site. Standard unprefixed Pages does not require',

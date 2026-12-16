@@ -11,7 +11,7 @@ import {
   resolveDeployments,
   type ResolvedDeployment,
 } from './deployment.ts';
-import { githubRenewal, type CiGenerationOptions } from './generation-options.ts';
+import { githubRenewal, shellQuote, type CiGenerationOptions } from './generation-options.ts';
 import { createGithubExtras } from './github-extra.ts';
 import { planSchema, siteWork, type WorkPlan } from './model.ts';
 import {
@@ -44,6 +44,13 @@ export function createGithubWorkflows(config: CiGenerationOptions, pins: ActionR
     .filter((item) => item !== fallback)
     .map((item) => `(github.base_ref || github.ref_name) == ${quote(item.sourceBranch)} && ${quote(item.name)}`);
   selection.push(quote(fallback?.name ?? 'production'));
+  const prefixes = deployments.flatMap((item) =>
+    item.target === 'gitlab-pages' && item.pathPrefix
+      ? [
+          `if [[ "$FORGE_DEPLOYMENT" == ${shellQuote(item.name)} ]]; then export FORGE_PATH_PREFIX=${shellQuote(item.pathPrefix)}; fi\n`,
+        ]
+      : [],
+  );
   const native = deployments.length === 1 && fallback?.target !== 'cloudflare-pages';
   const discover = native && fallback?.target === 'github-pages';
   if (discover) {
@@ -66,7 +73,7 @@ echo "url=$url" >> "$GITHUB_OUTPUT"`,
       ...(discover && { FORGE_PAGES_URL: '${{ steps.pages.outputs.url }}' }),
       PUBLISHING: discover ? '${{ ' + jobs.deploy!.if + ' }}' : String(!native),
     },
-    run: `if [[ "$PUBLISHING" == true || -n "$FORGE_PAGES_URL" ]]; then
+    run: `${prefixes.join('')}if [[ "$PUBLISHING" == true || -n "$FORGE_PAGES_URL" ]]; then
   url=$(node scripts/site-url.ts)
 else
   url=$(node --input-type=module -e 'import { publicSiteUrl } from "./scripts/site-url.ts"; console.log(publicSiteUrl().href)')

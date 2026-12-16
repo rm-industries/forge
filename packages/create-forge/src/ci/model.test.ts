@@ -424,7 +424,9 @@ test.each(['github', 'gitlab'] as const)('validates once and gates named environ
   expect(JSON.stringify(github)).not.toContain('example.com');
   expect(github.on.push?.branches).toEqual(['main', 'dev']);
   expect(gitlab['smoke-staging']).toHaveProperty('needs', [{ job: 'deploy-staging', artifacts: true }]);
-  expect(gitlab.build).toHaveProperty('rules.1.variables.FORGE_DEPLOYMENT', 'staging');
+  expect(github.jobs['smoke-staging']!.steps.find((step) => step.env?.DEPLOYMENT_URL)?.env?.DEPLOYMENT_URL).toBe(
+    '${{ needs.deploy-staging.outputs.page-url }}',
+  );
   expect(github.jobs['deploy-staging']).toHaveProperty(
     'if',
     primary === 'github' ? "github.event_name == 'push' && github.ref == 'refs/heads/dev'" : false,

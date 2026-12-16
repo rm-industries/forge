@@ -232,20 +232,6 @@ function renderGitlabPipeline(
       },
       artifacts: { ...deployArtifacts, paths: [`${config.directory}/dist`, report] },
     });
-    jobs['smoke-deployed'] = gitlabJobSchema.parse({
-      image: `node:${config.nodeVersion}`,
-      stage: 'smoke',
-      timeout: '10m',
-      needs: [{ job: 'deploy', artifacts: true }],
-      rules: deployRules,
-      script: ['test -n "$DEPLOYMENT_URL"', 'npx playwright install --with-deps chromium', 'npm run test:smoke'],
-      artifacts: {
-        paths: [`${config.directory}/playwright-report`, `${config.directory}/test-results`],
-        when: 'always',
-        expire_in: '7 days',
-        reports: { junit: `${config.directory}/test-results/smoke.xml` },
-      },
-    });
   }
   if (deployment?.target === 'cloudflare-pages') {
     jobs.deploy = gitlabJobSchema.parse({
@@ -266,6 +252,8 @@ function renderGitlabPipeline(
         cloudflareDeployCommand(deployment),
       ],
     });
+  }
+  if (jobs.deploy) {
     jobs['smoke-deployed'] = gitlabJobSchema.parse({
       image: `node:${config.nodeVersion}`,
       stage: 'smoke',
