@@ -61,7 +61,7 @@ test('keeps staging flags as strings in both providers’ generated YAML', async
         primary === 'github'
           ? parse(files['.github/workflows/site-project.yml']!).jobs['package-staging'].env
           : parse(files['.gitlab/ci/site.yml']!)['package-staging'].variables;
-      expect(variables).toEqual({ FORGE_INDEXABLE: 'false', FORGE_CMS: 'false' });
+      expect(variables).toMatchObject({ FORGE_INDEXABLE: 'false', FORGE_CMS: 'false' });
     }
   } finally {
     await rm(root, { recursive: true, force: true });

@@ -106,7 +106,7 @@ describe('shared work and provider rendering', () => {
     expect(project.jobs).not.toHaveProperty('project');
     expect(project.jobs.deploy!.needs).toEqual(Object.keys(siteWork));
     expect(project.jobs.deploy!.environment!.name).toBe('github-pages');
-    expect(project.jobs.deploy!.outputs!['page-url']).toBe('${{ steps.deployment.outputs.page_url }}');
+    expect(project.jobs.deploy!.outputs!['page-url']).toBe('${{ needs.build.outputs.site-url }}');
     expect(project.jobs['browser-tests']!.steps.some((step) => 'run' in step && step.run === 'npm run build')).toBe(
       false,
     );
@@ -422,6 +422,7 @@ test.each(['github', 'gitlab'] as const)('validates once and gates named environ
   expect(github.jobs['deploy-staging']).toHaveProperty('environment.name', 'staging');
   expect(github.jobs['smoke-staging']).toHaveProperty('needs', ['deploy-staging']);
   expect(github.jobs.build).toHaveProperty('env.PUBLIC_SITE_URL');
+  expect(JSON.stringify(github)).not.toContain('example.com');
   expect(github.on.push?.branches).toEqual(['main', 'dev']);
   expect(gitlab['smoke-staging']).toHaveProperty('needs', [{ job: 'deploy-staging', artifacts: false }]);
   expect(gitlab.build).toHaveProperty('rules.1.variables.PUBLIC_SITE_URL', 'https://staging.example.com');
@@ -686,7 +687,7 @@ test('builds and validates a separate GitHub deployment artifact without deploym
   const packaging = project.jobs['package-staging']!;
   expect(packaging).toMatchObject({
     permissions: { contents: 'read' },
-    env: { FORGE_INDEXABLE: 'false', FORGE_CMS: 'true', PUBLIC_SITE_URL: stagingCloudflare.url },
+    env: { FORGE_INDEXABLE: 'false', FORGE_CMS: 'true', PUBLIC_SITE_URL: '${{ needs.build.outputs.site-url }}' },
     if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
   });
   expect(packaging.steps.filter((step) => 'run' in step).map((step) => step.run)).toEqual([

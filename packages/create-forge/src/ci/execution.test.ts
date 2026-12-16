@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -24,7 +24,7 @@ test('emitted GitHub selection observes site, root/shared, unrelated and uncerta
   const workflow = createGithubWorkflows(config, pins).project;
   const select = workflow.jobs.select!;
   expect(select).toBeDefined();
-  const script = select.steps.flatMap((step) => ('run' in step ? [step.run] : [])).join('\n');
+  const script = select.steps.flatMap((step) => ('run' in step && step.id === 'impact' ? [step.run] : [])).join('\n');
   const directory = mkdtempSync(join(tmpdir(), 'consumer-execution-'));
   const git = (...args: string[]) => execFileSync('git', args, { cwd: directory, encoding: 'utf8' }).trim();
   try {
@@ -158,3 +158,75 @@ test.each(['.', 'website'])(
     });
   },
 );
+
+test('GitHub resolves the project map before building and requires discovery for publishing only', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'github-site-'));
+  try {
+    for (const file of ['scripts/site-url.ts', 'src/lib/public-site.ts'])
+      cpSync(join(import.meta.dirname, '../../../../templates/default', file), join(directory, file));
+    const map = join(directory, 'site-urls.json');
+    const output = join(directory, 'output');
+    const jobs = createGithubWorkflows(config, pins).project.jobs;
+    const step = jobs.select!.steps.find((step) => step.id === 'site')!;
+    if (!('run' in step)) throw new Error('Missing URL step');
+    const resolve = (pages: string, publishing = 'true', deployment = 'production', command = step.run) => {
+      writeFileSync(output, '');
+      execFileSync('bash', ['-e', '-c', command], {
+        cwd: directory,
+        env: {
+          PATH: process.env.PATH,
+          FORGE_DEPLOYMENT: deployment,
+          FORGE_PAGES_URL: pages,
+          PUBLISHING: publishing,
+          GITHUB_OUTPUT: output,
+        },
+        stdio: 'pipe',
+      });
+      return readFileSync(output, 'utf8').trim();
+    };
+    writeFileSync(map, '{"production":""}');
+    expect(resolve('https://owner.github.io/repo')).toBe('url=https://owner.github.io/repo/');
+    expect(() => resolve('')).toThrow('site-urls.json');
+    expect(resolve('', 'false')).toBe('url=https://example.com/');
+    const mirror = createGithubWorkflows({ ...config, primary: 'gitlab' }, pins).project.jobs.select!;
+    expect(mirror.permissions).toEqual({ contents: 'read' });
+    const mirrored = mirror.steps.find((step) => step.id === 'site')!;
+    if (!('run' in mirrored)) throw new Error('Missing validation step');
+    expect(resolve('', String(mirrored.env!.PUBLISHING), 'production', mirrored.run)).toBe('url=https://example.com/');
+    writeFileSync(map, '{"production":"https://www.example.org/new/path"}');
+    expect(resolve('https://owner.github.io/repo')).toBe('url=https://www.example.org/new/path/');
+    const multi = createGithubWorkflows(
+      {
+        ...config,
+        deployments: [
+          {
+            name: 'staging',
+            sourceBranch: 'dev',
+            target: 'cloudflare-pages',
+            project: 'preview',
+            url: 'https://old.example.org/',
+          },
+          { name: 'production', sourceBranch: 'main', target: 'github-pages', url: 'https://www.example.org/' },
+        ],
+      },
+      pins,
+    ).project.jobs;
+    const selection = multi.select!.steps.find((step) => step.env?.FORGE_DEPLOYMENT)!;
+    if (!('run' in selection)) throw new Error('Missing deployment selection');
+    expect(selection.env!.FORGE_DEPLOYMENT).toContain(
+      "(github.base_ref || github.ref_name) == 'dev' && 'staging' || 'production'",
+    );
+    writeFileSync(map, '{"production":"https://www.example.org/","staging":"https://preview.example.org/new/path"}');
+    expect(resolve('', 'true', 'staging', selection.run)).toBe('url=https://preview.example.org/new/path/');
+    expect(resolve('', 'true', 'production', selection.run)).toBe('url=https://www.example.org/');
+    expect(multi['smoke-staging']!.steps.find((step) => step.env?.DEPLOYMENT_URL)?.env?.DEPLOYMENT_URL).toBe(
+      '${{ needs.deploy-staging.outputs.page-url }}',
+    );
+    expect(jobs.deploy!.environment!.url).toBe(jobs.deploy!.outputs!['page-url']);
+    expect(jobs['smoke-deployed']!.steps.find((step) => step.env?.DEPLOYMENT_URL)?.env?.DEPLOYMENT_URL).toBe(
+      '${{ needs.deploy.outputs.page-url }}',
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

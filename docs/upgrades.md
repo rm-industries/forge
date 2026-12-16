@@ -113,3 +113,21 @@ or select a configured environment with `FORGE_DEPLOYMENT=staging`.
 Run `npm run build` and `npm run validate:build` for each selection. Compare
 canonical and social links, JSON-LD, feeds and sitemaps with the deployment
 link and smoke destination. Configure DNS separately.
+
+### GitHub Actions
+
+In the selection job, set `FORGE_DEPLOYMENT` from `github.base_ref || github.ref_name`.
+Map each source branch to its deployment key and use the local default for
+unmapped validation branches. For a single GitHub Pages destination with an
+empty address, grant that job `pages: read` and read `html_url` with
+`gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url`. Scope `GH_TOKEN` to
+that lookup and pass the result as `FORGE_PAGES_URL` to the resolver. If
+lookup fails, set an explicit URL before publishing. Validation alone can
+use the local default. Keep Cloudflare and multi-environment URLs explicit.
+
+Capture the resolver output in a Bash step with `url=$(node scripts/site-url.ts)`
+and `echo "url=$url" >> "$GITHUB_OUTPUT"`. Expose it as a job output. Set
+`PUBLIC_SITE_URL` from that output on checks and artifact builds, including
+restricted builds. Forward the same output through direct job dependencies
+to deployment `environment.url` and smoke `DEPLOYMENT_URL`. Keep the existing
+push and renewal gates. Never run project scripts in the Pages deployment job.
