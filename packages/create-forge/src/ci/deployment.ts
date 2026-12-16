@@ -159,6 +159,5 @@ export function deploymentBuildVariables(deployment: ResolvedDeployment) {
   return {
     FORGE_INDEXABLE: String(deployment.indexable),
     FORGE_CMS: String(deployment.cms),
-    ...(deployment.url ? { PUBLIC_SITE_URL: deployment.url } : {}),
   };
 }

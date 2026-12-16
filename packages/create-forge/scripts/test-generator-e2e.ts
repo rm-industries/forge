@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { access, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -36,6 +37,23 @@ const exists = async (path: string) => {
 const runGenerator = async (executable: string, cwd: string, args: string[], environment = process.env) => {
   return execute(executable, args, { cwd, env: environment, maxBuffer: 10 * 1024 * 1024 });
 };
+
+async function gitlabBuildUrl(cwd: string, variables: Record<string, string> = {}) {
+  const { build } = parse(await readFile(join(cwd, '.gitlab-ci.yml'), 'utf8'));
+  const { stdout } = await execute(
+    'sh',
+    [
+      '-ec',
+      [
+        'npm() { if [ "$*" = "run build" ]; then echo "$PUBLIC_SITE_URL"; fi; }',
+        ...build.before_script,
+        ...build.script,
+      ].join('\n'),
+    ],
+    { cwd, env: { PATH: process.env.PATH, ...build.variables, ...variables } },
+  );
+  return stdout.trim();
+}
 
 const publisherTypes = { person: 'Person', organization: 'Organization', 'local-business': 'LocalBusiness' };
 const jsonLdPattern = /<script type="application\/ld\+json">([^<]+)<\/script>/u;
@@ -605,6 +623,19 @@ try {
     (await exists(join(gitlabDirectory, '.github/workflows/project.yml')))
   )
     throw new Error('GitLab bootstrap did not select the requested provider');
+  const discovered = 'https://example.gitlab.io/site/';
+  if ((await gitlabBuildUrl(gitlabDirectory, { CI_PAGES_URL: discovered })) !== discovered)
+    throw new Error('The GitLab build must discover its Pages address.');
+  await writeFile(
+    join(gitlabDirectory, 'site-urls.json'),
+    JSON.stringify({ production: 'https://www.example.org/a/b/' }),
+  );
+  if (
+    (await gitlabBuildUrl(gitlabDirectory, { CI_PAGES_URL: discovered })) !== 'https://www.example.org/a/b/' ||
+    (await readFile(join(gitlabDirectory, 'deployment.env'), 'utf8')) !==
+      'DEPLOYMENT_URL=https://www.example.org/a/b/\n'
+  )
+    throw new Error('The GitLab build and deployment report must prefer the edited address.');
   await assertDependabotLabelGuide(gitlabDirectory, gitlabDirectory, false);
   if (gitlabRun.stdout.includes('Dependabot labels'))
     throw new Error('GitLab-only bootstrap output must not point to GitHub label setup.');
@@ -719,11 +750,14 @@ try {
   if (
     prefixedPipeline.deploy.pages.path_prefix !== 'staging' ||
     prefixedPipeline.deploy.pages.expire_in !== 'never' ||
-    prefixedPipeline.deploy.environment.url !== prefixedPagesUrl ||
+    prefixedPipeline.deploy.environment.url !== '$DEPLOYMENT_URL' ||
     JSON.parse(await readFile(join(prefixedPagesDirectory, 'site-urls.json'), 'utf8')).staging !== prefixedPagesUrl
   ) {
     throw new Error('Prefixed Pages must preserve the persistent prefix and matching site/deployment URL.');
   }
+
+  await writeFile(join(prefixedPagesDirectory, 'site-urls.json'), JSON.stringify({ staging: discovered }));
+  await assert.rejects(gitlabBuildUrl(prefixedPagesDirectory), /path prefix/u);
 
   const cloudflareDirectory = join(projectsDirectory, 'cloudflare-site');
   const cloudflareRun = await runGenerator(executable, projectsDirectory, [
@@ -799,6 +833,25 @@ try {
         throw new Error(`The minimal starter pipeline must configure Wrangler for ${project}.`);
     }
   }
+
+  const cloudflareRules = parse(gitlabCloudflare).build.rules;
+  await writeFile(
+    join(cloudflareDirectory, 'site-urls.json'),
+    JSON.stringify(
+      {
+        production: 'https://example-site.pages.dev',
+        staging: 'https://new.example.org/site/test/',
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+  if (
+    (await gitlabBuildUrl(cloudflareDirectory, cloudflareRules[1].variables)) !==
+      'https://new.example.org/site/test/' ||
+    (await gitlabBuildUrl(cloudflareDirectory, cloudflareRules[0].variables)) !== 'https://example-site.pages.dev/'
+  )
+    throw new Error('Changing staging must leave the production build URL intact.');
 
   const cloudflareLock = JSON.parse(await readFile(join(cloudflareDirectory, 'package-lock.json'), 'utf8')) as {
     packages: Record<string, { version?: string; integrity?: string; devDependencies?: Record<string, string> }>;

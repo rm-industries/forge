@@ -131,3 +131,26 @@ and `echo "url=$url" >> "$GITHUB_OUTPUT"`. Expose it as a job output. Set
 restricted builds. Forward the same output through direct job dependencies
 to deployment `environment.url` and smoke `DEPLOYMENT_URL`. Keep the existing
 push and renewal gates. Never run project scripts in the Pages deployment job.
+
+### GitLab deployment URLs
+
+Set `FORGE_DEPLOYMENT` in job rules matching the merge request target or
+push branch, including child pipelines. Set it directly on restricted
+package jobs. Pass each Pages `path_prefix` as `FORGE_PATH_PREFIX`.
+For one unprefixed Pages site, export `FORGE_PAGES_URL="$CI_PAGES_URL"`
+before resolution. Require explicit addresses for other targets.
+
+Run these commands before building the validation and deployment artifacts.
+Use the same resolution for preview checks.
+
+```sh
+PUBLIC_SITE_URL="$(node scripts/site-url.ts)"
+export PUBLIC_SITE_URL
+printf 'DEPLOYMENT_URL=%s\n' "$PUBLIC_SITE_URL" > deployment.env
+```
+
+Include `deployment.env` beside `dist` in the selected artifact. In the deploy
+job set `artifacts.reports.dotenv` to the report path relative to the checkout
+and `environment.url` to `$DEPLOYMENT_URL`. Let smoke download deploy artifacts
+with `needs` and check that `DEPLOYMENT_URL` is set. Remove competing variable
+definitions. Keep secrets out of the report and retain protected branch gates.
