@@ -55,14 +55,6 @@ for (const token of [
   if (!tokenizedSiteConfig.includes(token)) throw new Error(`Could not inject template token ${token}.`);
 }
 await writeFile(siteConfigPath, tokenizedSiteConfig);
-const astroConfigPath = join(destinationDirectory, 'astro.config.ts');
-const astroConfig = (await readFile(astroConfigPath, 'utf8')).replace(
-  "'https://example.com'",
-  `'${templateTokens.url}'`,
-);
-if (!astroConfig.includes(templateTokens.url))
-  throw new Error(`Could not inject template token ${templateTokens.url}.`);
-await writeFile(astroConfigPath, astroConfig);
 
 const dependabotPath = join(destinationDirectory, '.github', 'dependabot.yml');
 const dependabot = (await readFile(dependabotPath, 'utf8')).replace(

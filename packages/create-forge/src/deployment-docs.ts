@@ -56,6 +56,14 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
       );
     }
   };
+  sections.push(
+    'Edit [site-urls.json](site-urls.json) to change a public HTTPS address, including its base path.',
+    'Set `FORGE_DEPLOYMENT` to a map key locally. The default is `production`, then the first key',
+    '(Forge places the environment on `main` first). `PUBLIC_SITE_URL` overrides a valid selection.',
+    'Only a single native Pages site can leave the address empty for discovery. Set it explicitly',
+    'if the provider cannot supply the address before the build.',
+    '',
+  );
   if (!deployments.length) {
     sections.push('No deployment jobs are enabled. These pipelines validate the project only.');
     addRenewalInstructions();
@@ -67,11 +75,11 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
     `Deployment is owned by ${providerName}. The secondary CI does not publish this site.`,
     '',
     'This is a record of the bootstrap choices, not configuration that Forge reads later.',
-    'Edit the linked YAML and update this guide when changing branches, targets or URLs.',
+    'Edit the linked YAML and update this guide when changing branches or targets.',
     '',
     '```yaml',
     stringify(
-      deployments.map((deployment) =>
+      deployments.map(({ url: _url, ...deployment }) =>
         config.deployments === undefined
           ? {
               ...deployment,
@@ -88,12 +96,7 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
     'production-like build. When either flag is false, CI builds and validates a',
     'separate deployment artifact. Deployment requires all applicable checks to pass.',
     '',
-    'For multiple environments, `PUBLIC_SITE_URL` selects the canonical URL and build base',
-    'path for the branch (or pull/merge-request target branch). Local development defaults',
-    'to the first environment; set `PUBLIC_SITE_URL` locally to exercise another URL.',
-    '',
-    'Check the canonical URL in [Astro configuration](astro.config.ts) before publishing.',
-    "If no explicit URL is listed above, use the hosting provider's Pages URL or your custom domain.",
+    'Check the resolved canonical URL in [Astro configuration](astro.config.ts) before publishing.',
     '',
     'Explicit public URLs must already point to their deployment destinations. Configure',
     'custom domains and DNS with the hosting provider before relying on smoke checks.',

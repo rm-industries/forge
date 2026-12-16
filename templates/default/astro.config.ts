@@ -4,13 +4,13 @@ import { defineConfig } from 'astro/config';
 
 import { admin } from './scripts/admin';
 import { deployment } from './scripts/deployment';
+import { publicSiteUrl } from './scripts/site-url';
 import { sveltiaFormatter } from './scripts/sveltia-formatter';
 import { security } from './src/config/security';
 import securityTxt from './src/integrations/security-txt';
-import { normalizePublicSite } from './src/lib/public-site';
 
 const { cms, indexable } = deployment();
-const publicSite = normalizePublicSite(process.env.PUBLIC_SITE_URL ?? 'https://example.com');
+const publicSite = publicSiteUrl();
 
 export default defineConfig({
   base: publicSite.pathname,

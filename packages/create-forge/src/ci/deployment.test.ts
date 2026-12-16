@@ -219,9 +219,9 @@ test('GitHub rejects case collisions with main and other deployment branches', (
   expect(resolveDeployments([stage, live], 'gitlab')).toHaveLength(2);
 });
 
-test('requires HTTPS only for explicit URLs with smoke credentials', () => {
+test('requires HTTPS for every deployment', () => {
   const site = { name: 'stage', sourceBranch: 'dev', target: 'github-pages', url: 'http://stage.example.com' };
-  expect(resolveDeployments([site], 'github')).toHaveLength(1);
+  expect(() => resolveDeployments([site], 'github')).toThrow('HTTPS');
   expect(() => resolveDeployments([{ ...site, smokeHeaders: { Authorization: 'TOKEN' } }], 'github')).toThrow('HTTPS');
 });
 

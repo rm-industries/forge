@@ -22,7 +22,7 @@ export const site = defineSiteConfig({
 });
 ```
 
-Set the canonical default in `astro.config.ts`, keeping its existing validation and integrations.
+Set the canonical default in `site-urls.json`, keeping its existing validation and integrations.
 `PUBLIC_SITE_URL` overrides that default for environment-specific builds; application code
 reads Astro’s resolved settings. Use the complete public URL. A GitHub Pages project site includes
 its repository path, for example `https://example.github.io/example-site`.

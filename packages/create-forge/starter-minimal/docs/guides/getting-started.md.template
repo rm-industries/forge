@@ -10,9 +10,9 @@ that file to update site identity, navigation, language, and metadata.
 Replace `public/favicon.svg` and `public/social-card.svg` with your own assets.
 Update the `socialImage` path in `src/config/site.ts` if the sharing image moves.
 
-Astro uses the URL in `astro.config.ts` to generate canonical URLs, the sitemap,
+Astro uses the URL in `site-urls.json` to generate canonical URLs, the sitemap,
 and links under the site's base path. Set `PUBLIC_SITE_URL` to build for another
-deployment URL. Keep deployment URLs and branch settings in the CI YAML aligned
+deployment URL. Keep branch settings in the CI YAML aligned
 with the [deployment setup](../../README.md#deployment-setup).
 
 Run `npm run quality:core` and open the built site with `npm run preview`.
