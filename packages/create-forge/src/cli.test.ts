@@ -50,7 +50,7 @@ describe('CLI argument parsing', () => {
                                          (choices: "person", "organization",
                                          "local-business")
         --author <name>                  site author
-        --url <url>                      absolute canonical HTTP(S) URL
+        --url <url>                      absolute canonical HTTPS URL
         --repository <owner/repository>  GitHub repository or an empty value
         --cms-publish-mode <mode>        CMS publishing mode (default: direct)
                                          (choices: "direct", "editorial")
@@ -210,7 +210,7 @@ describe('CLI argument parsing', () => {
 
   test('names invalid option values', async () => {
     await expect(runCli(['site', '--yes', '--url', 'ftp://example.com'], '0.3.0-alpha.0')).resolves.toEqual({
-      output: 'error: Invalid --url value "ftp://example.com": provide an absolute HTTP(S) URL\n',
+      output: 'error: The public site URL must use HTTPS without credentials, a query, or a fragment.\n',
       exitCode: 1,
     });
   });

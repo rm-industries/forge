@@ -46,7 +46,7 @@ const parseArguments = (args: readonly string[], version: string) => {
       ]),
     )
     .option('--author <name>', 'site author')
-    .option('--url <url>', 'absolute canonical HTTP(S) URL')
+    .option('--url <url>', 'absolute canonical HTTPS URL')
     .option('--repository <owner/repository>', 'GitHub repository or an empty value')
     .addOption(
       new Option('--cms-publish-mode <mode>', 'CMS publishing mode (default: direct)').choices(['direct', 'editorial']),

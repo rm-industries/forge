@@ -1,7 +1,7 @@
 # Deploy your site
 
 Build your owned project with `npm run build`; publish its `dist/` directory.
-Configure the complete production URL in `astro.config.ts`, including the
+Configure the complete production URL in `site-urls.json`, including the
 project path. Astro resolves the deployment base for assets,
 navigation, canonical metadata and sitemap output. Test with `npm run preview`
 and `npm run validate:build` before enabling deployment.

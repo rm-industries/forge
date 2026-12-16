@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { normalizePublicSite } from '../../../../templates/default/src/lib/public-site.ts';
+
 const environmentNamePattern = /^[a-z][a-z0-9-]*$/;
 const invalidBranchCharacterPattern = /[~^:?*$[\]\\]/u;
 const hasControlOrSpace = (value: string) => [...value].some((character) => character <= ' ' || character === '\u007f');
@@ -23,19 +25,13 @@ const sourceBranchSchema = z
         .every((part) => part.length > 0 && !part.startsWith('.') && !part.endsWith('.') && !part.endsWith('.lock')),
     'Invalid deployment source branch',
   );
-const deploymentUrlSchema = z
-  .string()
-  .refine((value) => !hasControlOrSpace(value) && !value.includes('$'), 'Invalid deployment URL')
-  .pipe(z.url())
-  .refine((value) => {
-    const url = new URL(value);
-    return (
-      ['http:', 'https:'].includes(url.protocol) &&
-      !url.username &&
-      !url.password &&
-      !expressionMarkerPattern.test(value)
-    );
-  }, 'Invalid deployment URL');
+const deploymentUrlSchema = z.string().superRefine((value, context) => {
+  try {
+    normalizePublicSite(value);
+  } catch (error) {
+    context.addIssue({ code: 'custom', message: (error as Error).message });
+  }
+});
 
 const headerNamePattern = /^(?!host$|proxy-)[a-z0-9-]+$/i;
 const secretNamePattern = /^(?!github_)[a-z_][a-z0-9_]*$/i;
@@ -101,13 +97,6 @@ export const deploymentPlanSchema = z.array(deploymentEnvironmentSchema).superRe
     names.add(deployment.name);
     branches.add(deployment.sourceBranch);
     destinations.add(destination);
-    if (
-      deployment.url &&
-      deployment.smokeHeaders &&
-      Object.keys(deployment.smokeHeaders).length &&
-      !deployment.url.toLowerCase().startsWith('https:')
-    )
-      context.addIssue({ code: 'custom', message: 'Smoke headers require an HTTPS deployment URL' });
     if (deployments.length > 1 && !deployment.url)
       context.addIssue({ code: 'custom', message: 'Multiple deployments require explicit public URLs' });
   }

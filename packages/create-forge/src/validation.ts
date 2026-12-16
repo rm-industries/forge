@@ -1,5 +1,7 @@
 import validateNpmPackageName from 'validate-npm-package-name';
 
+import { normalizePublicSite } from '../../../templates/default/src/lib/public-site.ts';
+
 const controlCharacterPattern = /\p{Cc}/u;
 const githubRepositorySlugPattern = /^[\w.-]+\/[\w.-]+$/u;
 
@@ -34,16 +36,8 @@ export const validatePlainText = (option: string, value: string, required = fals
 };
 
 export const validateUrl = (value: string) => {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return invalid('--url', value, 'provide an absolute HTTP(S) URL');
-  }
-  if (!['http:', 'https:'].includes(url.protocol)) {
-    invalid('--url', value, 'provide an absolute HTTP(S) URL');
-  }
-  return url.toString();
+  normalizePublicSite(value);
+  return new URL(value).href;
 };
 
 export const validateRepository = (value: string) => {

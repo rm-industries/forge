@@ -81,3 +81,31 @@ See [quality and troubleshooting](quality-and-troubleshooting.md) and
 4. Merge the checks in `scripts/validate-build.ts` and associated tests.
    Run `npm run quality` and inspect the home page, a profile and an article
    where available. Confirm the graph contains only public details.
+
+## Move existing public URLs into one map
+
+Create `site-urls.json` beside `astro.config.ts` with one HTTPS address per
+deployment. For external hosting use a single `production` key. If no key is
+named `production`, put the environment built from `main` first.
+
+```json
+{
+  "production": "https://www.example.org/blog/",
+  "staging": "https://preview.example.org/blog/"
+}
+```
+
+Copy `scripts/site-url.ts` and `src/lib/public-site.ts` from the current starter.
+In Astro configuration import `publicSiteUrl` from `./scripts/site-url` and
+replace the old literal and override expression with `const publicSite = publicSiteUrl();`.
+Keep `site: publicSite.href`, `base: publicSite.pathname` and existing integrations.
+
+Select `FORGE_DEPLOYMENT` in CI by push branch or review target. Resolve it with
+`node scripts/site-url.ts` before building and reuse that URL for environment
+links and smoke checks. Remove old address literals and permanent overrides
+from YAML, CI variables and instructions. Preserve indexing, CMS and artifact
+rules. Set `PUBLIC_SITE_URL=http://localhost:4321/blog/` for a local preview
+or select a configured environment with `FORGE_DEPLOYMENT=staging`.
+Run `npm run build` and `npm run validate:build` for each selection. Compare
+canonical and social links, JSON-LD, feeds and sitemaps with the deployment
+link and smoke destination. Configure DNS separately.

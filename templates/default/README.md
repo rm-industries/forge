@@ -240,7 +240,7 @@ including when the coverage job fails.
 Edit `src/config/site.ts` to change the site name, description, author,
 repository, language, navigation, social links, and derived CMS branding.
 The shared layout consumes this validated editorial source. Set the canonical
-default in `astro.config.ts`; `PUBLIC_SITE_URL` overrides it for an environment.
+default in `site-urls.json`; `PUBLIC_SITE_URL` overrides it for an environment.
 Application metadata consumes Astro’s resolved site and base. New pages should use `src/layouts/BaseLayout.astro` to inherit
 the document shell and canonical metadata.
 
