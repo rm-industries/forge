@@ -113,3 +113,26 @@ or select a configured environment with `FORGE_DEPLOYMENT=staging`.
 Run `npm run build` and `npm run validate:build` for each selection. Compare
 canonical and social links, JSON-LD, feeds and sitemaps with the deployment
 link and smoke destination. Configure DNS separately.
+
+### GitLab deployment URLs
+
+Set `FORGE_DEPLOYMENT` in job rules matching the merge request target or
+push branch, including child pipelines. Set it directly on restricted
+package jobs. Pass each Pages `path_prefix` as `FORGE_PATH_PREFIX`.
+For one unprefixed Pages site, export `FORGE_PAGES_URL="$CI_PAGES_URL"`
+before resolution. Require explicit addresses for other targets.
+
+Run these commands before building the validation and deployment artifacts.
+Use the same resolution for preview checks.
+
+```sh
+PUBLIC_SITE_URL="$(node scripts/site-url.ts)"
+export PUBLIC_SITE_URL
+printf 'DEPLOYMENT_URL=%s\n' "$PUBLIC_SITE_URL" > deployment.env
+```
+
+Include `deployment.env` beside `dist` in the selected artifact. In the deploy
+job set `artifacts.reports.dotenv` to the report path relative to the checkout
+and `environment.url` to `$DEPLOYMENT_URL`. Let smoke download deploy artifacts
+with `needs` and check that `DEPLOYMENT_URL` is set. Remove competing variable
+definitions. Keep secrets out of the report and retain protected branch gates.

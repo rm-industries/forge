@@ -172,7 +172,7 @@ describe('shared work and provider rendering', () => {
     expect(script[1]).toContain('export CHROME_PATH=');
     expect(script[1]).toContain('chromium.executablePath()');
     expect(script[2]).toBe('npm run lighthouse:ci:prebuilt');
-    expect(gitlab['browser-tests']).not.toHaveProperty('variables');
+    expect(gitlab['browser-tests']).not.toHaveProperty('variables.LHCI_COLLECT__SETTINGS__CHROME_FLAGS');
     expect(JSON.stringify(createGithubWorkflows(config, pins))).not.toContain(
       '--no-sandbox --disable-dev-shm-usage --disable-gpu',
     );
@@ -219,7 +219,7 @@ describe('shared work and provider rendering', () => {
     });
     const gitlab = createGitlabPipeline({ ...config, primary: 'gitlab' });
     expect(gitlab['smoke-deployed']).toMatchObject({ timeout: '10m' });
-    expect(gitlab['smoke-deployed']!.script).toContain('test -n "$CI_PAGES_URL"');
+    expect(gitlab['smoke-deployed']!.script).toContain('test -n "$DEPLOYMENT_URL"');
   });
   test('keeps deployment exclusive to the primary provider', () => {
     const github = createGithubWorkflows({ ...config, primary: 'gitlab' }, pins).project;
@@ -237,7 +237,7 @@ describe('shared work and provider rendering', () => {
       needs: Object.keys(siteWork).map((job) => ({ job, artifacts: job === 'build' })),
     });
     expect(active.deploy).toHaveProperty('rules.0.if');
-    expect(active['smoke-deployed']).toMatchObject({ needs: [{ job: 'deploy', artifacts: false }] });
+    expect(active['smoke-deployed']).toMatchObject({ needs: [{ job: 'deploy', artifacts: true }] });
     const { primary: _primary, ...validationOnly } = config;
     expect(createGithubWorkflows(validationOnly, pins).project.jobs.deploy!.if).toBe(false);
     expect(createGitlabPipeline(validationOnly).deploy).toMatchObject({ rules: [{ when: 'never' }] });
@@ -280,7 +280,7 @@ test('renders an explicit native deployment environment without enabling the mir
   });
   const gitlab = createGitlabPipeline(gitlabConfig);
   expect(gitlab.deploy).toHaveProperty('environment.name', 'staging');
-  expect(gitlab.deploy).toHaveProperty('environment.url', 'https://staging.example.com');
+  expect(gitlab.deploy).toHaveProperty('environment.url', '$DEPLOYMENT_URL');
   expect(gitlab.deploy).toHaveProperty(
     'rules.0.if',
     '$CI_COMMIT_BRANCH == "dev" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "parent_pipeline")',
@@ -363,7 +363,7 @@ test.each(['github', 'gitlab'] as const)(
     expect(commands).not.toContain('npm run build');
     expect(gitlab.deploy).not.toHaveProperty('pages');
     expect(gitlab.deploy).toHaveProperty('resource_group', 'production-example-site');
-    expect(gitlab['smoke-deployed']).toHaveProperty('variables.DEPLOYMENT_URL', 'https://example.com');
+    expect(JSON.stringify(gitlab)).not.toContain('https://example.com');
     expect(github.jobs['smoke-deployed']!.steps.some((step) => step.env?.CLOUDFLARE_API_TOKEN)).toBe(false);
   },
 );
@@ -385,10 +385,9 @@ test('renders persistent prefixed GitLab Pages with matching smoke URL and branc
   const pipeline = createGitlabPipeline(selected);
   expect(pipeline.deploy).toHaveProperty('pages.path_prefix', 'staging');
   expect(pipeline.deploy).toHaveProperty('pages.expire_in', 'never');
-  expect(pipeline['smoke-deployed']).toHaveProperty(
-    'variables.DEPLOYMENT_URL',
-    'https://example.gitlab.io/site/staging/',
-  );
+  expect(pipeline.build).toHaveProperty('variables.FORGE_PATH_PREFIX', 'staging');
+  expect(pipeline.deploy).toHaveProperty('artifacts.reports.dotenv', 'website/deployment.env');
+  expect(JSON.stringify(pipeline)).not.toContain('example.gitlab.io');
   expect(pipeline.deploy).toHaveProperty(
     'rules.0.if',
     '$CI_COMMIT_BRANCH == "dev" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "parent_pipeline")',
@@ -423,8 +422,8 @@ test.each(['github', 'gitlab'] as const)('validates once and gates named environ
   expect(github.jobs['smoke-staging']).toHaveProperty('needs', ['deploy-staging']);
   expect(github.jobs.build).toHaveProperty('env.PUBLIC_SITE_URL');
   expect(github.on.push?.branches).toEqual(['main', 'dev']);
-  expect(gitlab['smoke-staging']).toHaveProperty('needs', [{ job: 'deploy-staging', artifacts: false }]);
-  expect(gitlab.build).toHaveProperty('rules.1.variables.PUBLIC_SITE_URL', 'https://staging.example.com');
+  expect(gitlab['smoke-staging']).toHaveProperty('needs', [{ job: 'deploy-staging', artifacts: true }]);
+  expect(gitlab.build).toHaveProperty('rules.1.variables.FORGE_DEPLOYMENT', 'staging');
   expect(github.jobs['deploy-staging']).toHaveProperty(
     'if',
     primary === 'github' ? "github.event_name == 'push' && github.ref == 'refs/heads/dev'" : false,
@@ -712,9 +711,9 @@ test('GitLab deploys only the separately validated staging artifact', () => {
     ],
   });
   expect(pipeline['package-staging']).toMatchObject({
-    variables: { FORGE_INDEXABLE: 'true', FORGE_CMS: 'false', PUBLIC_SITE_URL: stagingCloudflare.url },
-    script: ['npm run build', 'npm run validate:build'],
-    artifacts: { paths: ['website/dist'] },
+    variables: { FORGE_INDEXABLE: 'true', FORGE_CMS: 'false', FORGE_DEPLOYMENT: 'staging' },
+    script: expect.arrayContaining(['npm run build', 'npm run validate:build']),
+    artifacts: { paths: ['website/dist', 'website/deployment.env'] },
     rules: pipeline['deploy-staging']!.rules,
   });
   expect(pipeline['deploy-staging']!.needs?.filter((need) => need.artifacts)).toEqual([
