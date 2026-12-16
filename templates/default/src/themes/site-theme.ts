@@ -4,7 +4,8 @@ import type { FlavorName } from '@catppuccin/palette';
 /** A palette the site supports, with the browser metadata that must match it. */
 export type SiteTheme = { name: string; colorScheme: 'light' | 'dark'; browserColor: string };
 
-const catppuccinTheme = (name: FlavorName): SiteTheme => ({
+/** A Catppuccin flavor's scheme and browser color, from its palette. */
+export const catppuccinTheme = (name: FlavorName): SiteTheme => ({
   name,
   colorScheme: flavors[name].dark ? 'dark' : 'light',
   browserColor: flavors[name].colors.base.hex,

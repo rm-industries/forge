@@ -4,7 +4,13 @@ import { flavors } from '@catppuccin/palette';
 import type { FlavorName } from '@catppuccin/palette';
 import { expect, test } from 'vitest';
 
-import { getCatppuccinDaisyOptions, manifestColor, selectableThemes, siteThemes } from './site-theme.ts';
+import {
+  catppuccinTheme,
+  getCatppuccinDaisyOptions,
+  manifestColor,
+  selectableThemes,
+  siteThemes,
+} from './site-theme.ts';
 
 const flavorNames = Object.keys(flavors) as FlavorName[];
 
@@ -15,6 +21,15 @@ test('derives each supported scheme and browser color from its Catppuccin flavor
     expect(theme.colorScheme).toBe(flavor.dark ? 'dark' : 'light');
     expect(theme.browserColor).toBe(flavor.colors.base.hex);
   }
+});
+
+test('describes every Catppuccin flavor, so another can become a supported theme', () => {
+  expect(flavorNames.map((flavor) => catppuccinTheme(flavor))).toEqual([
+    { name: 'latte', colorScheme: 'light', browserColor: '#eff1f5' },
+    { name: 'frappe', colorScheme: 'dark', browserColor: '#303446' },
+    { name: 'macchiato', colorScheme: 'dark', browserColor: '#24273a' },
+    { name: 'mocha', colorScheme: 'dark', browserColor: '#1e1e2e' },
+  ]);
 });
 
 test('pairs a light default with a dark preference when following the operating system', () => {
