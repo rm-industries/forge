@@ -24,5 +24,5 @@ export const manifestColor = siteThemes.at(-1)!.browserColor;
 
 export const getCatppuccinDaisyOptions = (name: FlavorName) => ({
   default: name === siteThemes[0].name,
-  prefersdark: name === siteThemes[1]?.name,
+  prefersdark: name === siteThemes.at(1)?.name,
 });
