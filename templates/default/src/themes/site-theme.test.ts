@@ -23,13 +23,14 @@ test('derives each supported scheme and browser color from its Catppuccin flavor
   }
 });
 
-test('describes every Catppuccin flavor, so another can become a supported theme', () => {
-  expect(flavorNames.map((flavor) => catppuccinTheme(flavor))).toEqual([
-    { name: 'latte', colorScheme: 'light', browserColor: '#eff1f5' },
-    { name: 'frappe', colorScheme: 'dark', browserColor: '#303446' },
-    { name: 'macchiato', colorScheme: 'dark', browserColor: '#24273a' },
-    { name: 'mocha', colorScheme: 'dark', browserColor: '#1e1e2e' },
-  ]);
+test('describes every Catppuccin flavor, light and dark, so another can become a supported theme', () => {
+  const themes = flavorNames.map((flavor) => catppuccinTheme(flavor));
+  for (const theme of themes) {
+    const flavor = flavors[theme.name as FlavorName];
+    expect(theme.colorScheme).toBe(flavor.dark ? 'dark' : 'light');
+    expect(theme.browserColor).toBe(flavor.colors.base.hex);
+  }
+  expect(new Set(themes.map((theme) => theme.colorScheme))).toEqual(new Set(['light', 'dark']));
 });
 
 test('pairs a light default with a dark preference when following the operating system', () => {
