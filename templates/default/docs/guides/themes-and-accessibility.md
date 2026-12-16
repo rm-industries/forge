@@ -55,7 +55,8 @@ npm run lighthouse:ci
 
 `tests/theme.spec.ts` checks the rendered palette, the `color-scheme`, and the
 browser theme color for each operating-system preference, also with JavaScript
-disabled.
+disabled. It also selects each registered `data-theme` value and checks that it
+renders its own palette, with text and background suited to its `color-scheme`.
 
 ## Replace fonts
 

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-import { siteThemes } from '../src/themes/site-theme';
+import { selectableThemes, siteThemes } from '../src/themes/site-theme';
 import type { SiteTheme } from '../src/themes/site-theme';
 import { resolvePreviewPath } from './support/site';
 
@@ -74,6 +74,57 @@ describePalettes();
 test.describe('with JavaScript disabled', () => {
   test.use({ javaScriptEnabled: false });
   describePalettes();
+});
+
+/** The rendered page background, text color and `color-scheme` with `data-theme` set on the document. */
+const renderedSelection = async (page: Page, theme: string) =>
+  page.locator('html').evaluate((element, name) => {
+    element.setAttribute('data-theme', name);
+    const style = getComputedStyle(element);
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const paint = (color: string) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    return { background: paint(style.backgroundColor), text: paint(style.color), colorScheme: style.colorScheme };
+  }, theme);
+
+/** WCAG relative luminance of 8-bit sRGB channels. */
+const luminance = (channels: number[]) => {
+  const [red, green, blue] = channels.map((channel) => {
+    const value = channel / 255;
+    return value <= 0.039_28 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+};
+
+test.describe('explicit theme selection', () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const preference of preferences) {
+    test(`renders each registered data-theme as its own palette under a ${preference} preference`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: preference });
+      await page.goto(resolvePreviewPath('/'));
+
+      const backgrounds = new Set<string>();
+      for (const theme of selectableThemes) {
+        const { background, text, colorScheme } = await renderedSelection(page, theme);
+        backgrounds.add(background.join(','));
+        // A dark palette draws light text on a dark background, and a light palette the reverse.
+        expect(['light', 'dark']).toContain(colorScheme);
+        expect(luminance(background) < luminance(text)).toBe(colorScheme === 'dark');
+        const supported = siteThemes.find((siteTheme) => siteTheme.name === theme);
+        if (supported) {
+          expect(colorScheme).toBe(supported.colorScheme);
+          expect(await backgroundDistance(page, supported.browserColor)).toBeLessThanOrEqual(1);
+        }
+      }
+      // Every selection changes the rendered palette.
+      expect(backgrounds.size).toBe(selectableThemes.length);
+    });
+  }
 });
 
 test('presents a visible keyboard focus indicator', async ({ browserName, page }) => {
