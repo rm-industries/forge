@@ -135,6 +135,11 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
     config.primary === 'github'
       ? 'Store values only in GitHub environment secrets restricted to the deployment branch.\nUse unique names. If an environment secret is missing, GitHub can fall back to a\nrepository or organization secret with the same name.'
       : 'Use masked, protected, environment-scoped GitLab variables and protect the source branch.\nChoose unique names outside the `CI_` namespace and scope each to the exact environment.',
+    'For each protected environment, also set `SMOKE_TRUSTED_ORIGIN` alongside those',
+    'secrets to the approved HTTPS origin (scheme, host and optional port, no path).',
+    'Never set it at repository or organization level or derive it from the site URL.',
+    'Verify ownership and update this setting separately before moving hosts or ports.',
+    'Path changes need no new approval. Public checks need no trust setting.',
     'Use the final HTTPS URL. Keep values out of YAML, logs and artifacts.',
     '',
     '### Promotion and sync',

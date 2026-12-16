@@ -58,6 +58,10 @@ See [quality and troubleshooting](quality-and-troubleshooting.md) and
    secrets because GitHub can use them if an environment secret is missing.
    On GitLab avoid `CI_` names and use the deployment environment with
    `action: verify` and masked, protected, environment-scoped variables.
+   Set [the approved origin](deployment.md#production-and-staging) separately.
+   In the protected smoke step, map `FORGE_SMOKE_TRUSTED_ORIGIN` to
+   `${{ secrets.SMOKE_TRUSTED_ORIGIN }}` on GitHub or `$SMOKE_TRUSTED_ORIGIN`
+   on GitLab. Verify that a mismatched override fails before any request.
    Remove smoke artifact uploads and keep secret values out of logs.
 4. Follow the [promotion flow](deployment.md#production-and-staging).
    To automate GitHub sync, copy the sync workflow from a separate sample

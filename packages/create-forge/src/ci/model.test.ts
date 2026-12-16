@@ -651,6 +651,7 @@ test('limits smoke secrets to the protected deployment and omits failure evidenc
   const smoke = github.jobs['smoke-staging']!;
   expect(smoke.environment?.name).toBe('staging');
   expect(smoke.steps.find((step) => step.env?.DEPLOYMENT_URL)?.env).toMatchObject({
+    FORGE_SMOKE_TRUSTED_ORIGIN: '${{ secrets.SMOKE_TRUSTED_ORIGIN }}',
     FORGE_SMOKE_HEADERS: 'CF-Access-Client-Id,CF-Access-Client-Secret',
     FORGE_SMOKE_SECRET_0: '${{ secrets.ACCESS_ID }}',
     FORGE_SMOKE_SECRET_1: '${{ secrets.ACCESS_SECRET }}',
@@ -659,6 +660,7 @@ test('limits smoke secrets to the protected deployment and omits failure evidenc
   expect(gitlab['smoke-staging']).toMatchObject({
     environment: { name: 'staging', action: 'verify' },
     variables: {
+      FORGE_SMOKE_TRUSTED_ORIGIN: '$SMOKE_TRUSTED_ORIGIN',
       FORGE_SMOKE_HEADERS: 'CF-Access-Client-Id,CF-Access-Client-Secret',
       FORGE_SMOKE_SECRET_0: '$ACCESS_ID',
       FORGE_SMOKE_SECRET_1: '$ACCESS_SECRET',
@@ -667,6 +669,7 @@ test('limits smoke secrets to the protected deployment and omits failure evidenc
   expect(gitlab['smoke-staging']).not.toHaveProperty('artifacts');
   for (const jobs of [github.jobs, gitlab]) {
     const otherJobs = Object.entries(jobs).filter(([id]) => id !== 'smoke-staging');
+    expect(JSON.stringify(otherJobs)).not.toContain('SMOKE_TRUSTED_ORIGIN');
     expect(JSON.stringify(otherJobs)).not.toContain('ACCESS_SECRET');
   }
 });

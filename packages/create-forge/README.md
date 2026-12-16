@@ -305,6 +305,8 @@ does not depend on argument order or query the remote default branch.
   On GitLab use masked, protected variables scoped to the exact environment.
   Reserve the `CI_` prefix for predefined GitLab variables. Restrict
   access to the deployment branch. Never paste credentials into the command.
+  Set `SMOKE_TRUSTED_ORIGIN` alongside those secrets to the approved HTTPS
+  origin without a path. Verify and reauthorize host or port changes separately.
 - `syncBranch` defaults to false. Enable it on a non-production deployment
   with a separate production source and GitHub as primary CI. Allow Actions to
   create pull requests. Production pushes open or reuse a sync PR into staging.

@@ -56,6 +56,13 @@ environment and avoid the `CI_` prefix. Restrict deployments to protected
 branches. Point checks at the final HTTPS URL. Protected checks send credentials
 only to that origin and suppress traces and screenshots.
 
+For each protected site, store `SMOKE_TRUSTED_ORIGIN` as a GitHub environment
+secret or a protected GitLab variable scoped to that environment. Use only the
+approved HTTPS scheme, host and optional port. Keep it independent of project
+URLs and overrides. Never define a shared fallback. Before moving hosts or
+ports, verify ownership and update the setting separately. A path change
+needs no new authorization. Public checks need no setting.
+
 Review staging and promote `dev` into `main` with a **merge commit**. Never
 squash or rebase between these branches. Merge production fixes back into
 staging the same way. With GitHub as primary CI, set `"syncBranch":true` on
