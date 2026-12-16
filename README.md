@@ -253,9 +253,9 @@ Chromium. Sites cover:
   pasting generator CSS and adding a settings entry, then passes its static
   checks, unit coverage and theme and accessibility specs as a system site.
 
-The packed generator test builds every theme setup for both starters and runs
-each project's unit tests, including its theme settings test, without a
-browser. GitHub runs this check in the primary generator runtime.
+The packed generator test builds and typechecks every theme setup for both
+starters and runs each project's unit tests, including its theme settings test,
+with their coverage thresholds, without a browser. GitHub runs this check in the primary generator runtime.
 
 ### Generated CMS save verification
 
