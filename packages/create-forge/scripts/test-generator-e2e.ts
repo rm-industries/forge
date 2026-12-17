@@ -762,6 +762,30 @@ try {
   await writeFile(join(prefixedPagesDirectory, 'site-urls.json'), JSON.stringify({ staging: discovered }));
   await assert.rejects(gitlabBuildUrl(prefixedPagesDirectory), /path prefix/u);
 
+  const reminder = 'Before pushing, complete Cloudflare Pages setup in README.md';
+  assert.ok(!defaultOutput.includes(reminder));
+  const single = await runGenerator(executable, projectsDirectory, [
+    'single-site',
+    '--yes',
+    '--no-install',
+    '--no-git',
+    '--ci-providers',
+    'gitlab',
+    '--deployment',
+    JSON.stringify({
+      name: 'production',
+      sourceBranch: 'release',
+      target: 'cloudflare-pages',
+      project: 'single-site',
+      url: 'https://single-site.pages.dev',
+    }),
+  ]);
+  assert.ok(single.stdout.includes(reminder));
+  const singleDirectory = join(projectsDirectory, 'single-site');
+  const singleGuide = await readFile(join(singleDirectory, 'README.md'), 'utf8');
+  assert.match(singleGuide, /Primary CI is GitLab CI.*single-site.*release.*masked, protected GitLab variables/s);
+  assert.deepEqual(await validateInternalLinks(singleDirectory), []);
+
   const cloudflareDirectory = join(projectsDirectory, 'cloudflare-site');
   const cloudflareRun = await runGenerator(executable, projectsDirectory, [
     'cloudflare-site',
@@ -788,6 +812,7 @@ try {
       sourceBranch: 'dev',
       target: 'cloudflare-pages',
       project: 'staging-site',
+      smokeHeaders: { 'CF-Access-Client-Id': 'ACCESS_ID', 'CF-Access-Client-Secret': 'ACCESS_SECRET' },
       url: 'https://staging.example.com/preview/',
     }),
   ]);
@@ -797,6 +822,11 @@ try {
   };
   const cloudflareGuide = await readFile(join(cloudflareDirectory, 'README.md'), 'utf8');
   await assertDependabotLabelGuide(cloudflareDirectory, cloudflareDirectory, true);
+  assert.ok(cloudflareRun.stdout.includes(reminder));
+  assert.match(
+    cloudflareGuide,
+    /Primary CI is GitHub Actions.*staging-site.*GitHub environment secrets.*SMOKE_TRUSTED_ORIGIN/s,
+  );
   if (!cloudflareRun.stdout.includes('Create missing Dependabot labels'))
     throw new Error('GitHub bootstrap output must point to Dependabot label setup.');
   for (const expected of ['staging-site', 'sourceBranch: dev', 'CLOUDFLARE_API_TOKEN', 'PUBLIC_SITE_URL'])

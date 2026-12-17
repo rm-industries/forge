@@ -195,21 +195,39 @@ export function createDeploymentGuide(input: CiGenerationOptions): string {
         'this paid capability. See [GitLab parallel Pages](https://docs.gitlab.com/user/project/pages/parallel_deployments/).',
       );
   }
-  if (deployments.some((deployment) => deployment.target === 'cloudflare-pages'))
+  const cloudflare = deployments.filter((deployment) => deployment.target === 'cloudflare-pages');
+  if (cloudflare.length)
     sections.push(
       '',
       '### Cloudflare Pages setup',
       '',
-      'Create each listed project as an existing Direct Upload project in Cloudflare.',
-      'Set its production branch to the corresponding source branch above. Separate environments',
-      'need separate projects; the deploy preflight rejects missing or Git-integrated projects',
-      'and mismatched production branches. Forge does not create or reconfigure cloud resources.',
+      `Before pushing a deployment branch or merging to main, send this list to the hosting team. Primary CI is ${providerName}.`,
       '',
-      'Configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` for each deployment environment.',
-      'Use a token with Pages Edit permission scoped to the intended account. On GitHub, use',
-      'environment secrets with source-branch restrictions. On GitLab, use masked, protected,',
-      'environment-scoped variables and protect the source branch. Keep credentials out of',
-      'pull/merge requests, validation jobs and this guide. Smoke checks do not need the Pages API token.',
+      ...cloudflare.map(
+        ({ name, project, sourceBranch }) =>
+          `- Environment \`${name}\` uses project \`${project}\` with production branch \`${sourceBranch}\`.`,
+      ),
+      '',
+      'Complete these steps for each environment. Forge does not provision infrastructure.',
+      '',
+      '1. Create a separate Direct Upload project with the exact name and production branch above.',
+      '   You cannot switch it to Git integration later. That requires a new project.',
+      '2. Confirm the public URL and base path. Attach any custom domain in Pages and configure DNS',
+      '   before smoke checks. For private sites, enable the access gate before publishing.',
+      '3. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` with Pages Edit scoped to that account.',
+      config.primary === 'github'
+        ? '   Use GitHub environment secrets and restrict each environment to its source branch.'
+        : '   Use masked, protected GitLab variables scoped to the exact environment and protect its source branch.',
+      '   Keep credentials out of validation jobs, pull and merge requests, logs and this guide.',
+      '4. For protected smoke checks, authorize a separate service token and configure the headers',
+      '   and `SMOKE_TRUSTED_ORIGIN` under [Access gates](#access-gates). Never send the Pages token.',
+      '5. Before the first push, verify project mode, branch, credentials and domain readiness with',
+      '   the hosting team. Push to the listed branch and confirm CI deployed that commit to the',
+      '   intended project and environment. Open the public address, inspect canonical links and',
+      '   confirm the smoke job passed before promotion.',
+      '',
+      'For existing sites, apply this checklist to your current jobs and settings.',
+      'See [manual adoption and optional organization migration](https://github.com/rm-industries/forge/blob/main/docs/deployment.md#cloudflare-readiness).',
       '',
       'Wrangler lives in the site development dependencies and lockfile. Dependabot updates',
       'that dependency. Bootstrap resolves its lockfile through npm even with `--no-install`.',

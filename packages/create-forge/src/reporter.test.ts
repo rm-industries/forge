@@ -153,3 +153,27 @@ test.each([
   expect(githubSetup.includes('Create missing Dependabot labels: see "Dependabot labels" in README.md.')).toBe(pointed);
   expect(report.includes('label')).toBe(pointed);
 });
+
+test('points Cloudflare owners to setup before pushing', () => {
+  expect(
+    formatCompletion(
+      {
+        ...options,
+        deployments: [
+          {
+            name: 'production',
+            sourceBranch: 'main',
+            target: 'cloudflare-pages',
+            project: 'example',
+            url: 'https://example.com',
+          },
+        ],
+      },
+      { destination: '.' },
+    ),
+  ).toContain('Before pushing, complete Cloudflare Pages setup in README.md');
+});
+
+test('omits Cloudflare setup for external hosting', () => {
+  expect(formatCompletion({ ...options, deployments: [] }, { destination: '.' })).not.toContain('Cloudflare');
+});

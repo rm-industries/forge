@@ -70,6 +70,9 @@ test('documents Cloudflare branch environments and credential scope', () => {
     'environment',
   ])
     expect(guide).toContain(expected);
+  expect(guide).toMatch(
+    /Primary CI is GitHub Actions.*production.*production-site.*main.*staging.*staging-site.*dev.*Direct Upload.*DNS.*CLOUDFLARE_ACCOUNT_ID.*first push.*canonical.*smoke/s,
+  );
   expect(guide).not.toContain('https://staging.example.com');
   expect(guide).not.toContain('Premium');
 });

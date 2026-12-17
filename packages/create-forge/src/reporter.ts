@@ -51,6 +51,8 @@ export const formatCompletion = (options: GeneratorOptions, context: CompletionC
     for (const deployment of options.deployments ?? [])
       if (deployment !== production && deployment.cms)
         deploymentReport += `\n  Warning: ${deployment.name} CMS writes to the configured branch, which may be production.`;
+  if (options.deployments?.some(({ target }) => target === 'cloudflare-pages'))
+    deploymentReport += '\n  Before pushing, complete Cloudflare Pages setup in README.md.';
   const reminders = githubSetupReminders(options.ciProviders);
   const githubSetup = reminders.length
     ? `${decorate.bold('GitHub setup')}\n${reminders.map((reminder) => `  ${reminder}`).join('\n')}\n\n`
