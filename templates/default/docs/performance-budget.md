@@ -54,6 +54,24 @@ or exclude a route merely to make CI pass. If a product requirement deliberately
 changes the budget, record the new three-run measurements, explain the user
 benefit and cost, and review the change in its pull request.
 
+## Checking for unused daisyUI styles
+
+Tailwind scans source files as plain text. Words in attributes such as
+`role="list"` and `loading="lazy"` can trigger daisyUI's `.list` and `.loading`
+styles even when no element uses those classes. Keep the attributes.
+
+1. Run `npm run lighthouse:ci` and save the reports. Inspect the built CSS in
+   `dist/_astro/` for those selectors. Check all routes and interactive states
+   for actual use, including loading indicators that appear only briefly.
+2. If both components are unused, add `exclude: list, loading;` inside the
+   existing `@plugin 'daisyui'` block in [global.css](../src/styles/global.css).
+   The [daisyUI exclusion list](https://daisyui.com/docs/config/#exclude)
+   applies site-wide. Remove a component from the list before using it.
+3. Rerun `npm run lighthouse:ci` under the same conditions. Confirm the selectors
+   are gone and compare median stylesheet and total transfer bytes per route
+   using the reports described below. Run `npm run test:e2e` and check the
+   affected pages visually before keeping the change.
+
 ## Revising a budget for a widget
 
 The starter limits are initial baselines. In a new or existing site, start
