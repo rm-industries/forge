@@ -361,6 +361,69 @@ test.each(['github', 'gitlab'] as const)(
     expect(commands).toContain("--project-name 'example-site'");
     expect(commands).toContain('node_modules/wrangler/bin/wrangler.js');
     expect(commands).not.toContain('npm run build');
+    const script = primary === 'github' ? commands : (gitlab.deploy as { script: string[] }).script.join('\n');
+    const fixture = mkdtempSync(join(tmpdir(), 'forge-preflight-'));
+    try {
+      mkdirSync(join(fixture, 'dist'));
+      writeFileSync(join(fixture, 'dist/index.html'), 'validated');
+      writeFileSync(join(fixture, 'deployment.env'), 'DEPLOYMENT_URL=https://example.com');
+      mkdirSync(join(fixture, 'node_modules/wrangler/bin'), { recursive: true });
+      writeFileSync(join(fixture, 'node_modules/wrangler/bin/wrangler.js'), "console.log('uploaded')");
+      writeFileSync(
+        join(fixture, 'provider.cjs'),
+        `
+        global.fetch = async () => {
+          const reply = JSON.parse(process.env.REPLY);
+          if (reply === 'offline') throw new Error('private-data');
+          if (reply === 'invalid') return new Response('private-data');
+          return Response.json(reply, { status: reply.status ?? 200 });
+        };
+      `,
+      );
+      const project = { name: 'example-site', production_branch: 'main' };
+      function deploy(reply: unknown, overrides = {}) {
+        const result = spawnSync('bash', ['-ec', 'npm() { :; }\n' + script], {
+          cwd: fixture,
+          encoding: 'utf8',
+          env: {
+            PATH: process.env.PATH,
+            NODE_OPTIONS: '--require=' + join(fixture, 'provider.cjs'),
+            CLOUDFLARE_ACCOUNT_ID: 'dummy-account',
+            CLOUDFLARE_API_TOKEN: 'dummy-token',
+            REPLY: JSON.stringify(reply),
+            ...overrides,
+          },
+        });
+        expect(result.stdout + result.stderr).not.toMatch(/dummy-|private-data/);
+        return result;
+      }
+      const success = { success: true, result: project };
+      expect(deploy(success)).toMatchObject({ status: 0, stdout: 'uploaded\n' });
+      for (const key of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN']) {
+        expect(deploy(success, { [key]: '' })).toMatchObject({
+          status: 1,
+          stdout: '',
+          stderr: expect.stringContaining('Set ' + key),
+        });
+      }
+      for (const [reply, message] of [
+        ['offline', 'Check connectivity'],
+        ['invalid', 'Check connectivity'],
+        [{ ...success, status: 403 }, 'Check the account ID'],
+        [{ status: 404, errors: ['private-data'] }, 'Check the account ID'],
+        [{ success: false, errors: ['private-data'] }, 'Check the account ID'],
+        [{ success: true, result: { name: 'private-data' } }, 'Check the account ID'],
+        [{ success: true, result: { ...project, source: { type: 'private-data' } } }, 'Use a Direct Upload project'],
+        [
+          { success: true, result: { ...project, production_branch: 'private-data' } },
+          'Set the production branch to main',
+        ],
+      ] as const) {
+        expect(deploy(reply)).toMatchObject({ status: 1, stdout: '', stderr: expect.stringContaining(message) });
+      }
+    } finally {
+      rmSync(fixture, { recursive: true, force: true });
+    }
     expect(gitlab.deploy).not.toHaveProperty('pages');
     expect(gitlab.deploy).toHaveProperty('resource_group', 'production-example-site');
     expect(JSON.stringify(gitlab)).not.toContain('https://example.com');

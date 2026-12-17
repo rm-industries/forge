@@ -31,6 +31,70 @@ environments require unique names, branches and destinations. Configure custom
 domains with the provider before using them. No local command configures shared
 hosting permissions or authorizes production deployment.
 
+## Cloudflare readiness
+
+Existing sites can keep their workflows. Compare each deploy and smoke job
+with this checklist and update its settings manually. Before pushing a
+deployment branch or merging to main, give the hosting team the primary CI,
+environment, project name, source branch and public address for each target.
+
+1. Have the team create one [Direct Upload project](https://developers.cloudflare.com/pages/get-started/direct-upload/)
+   per environment. Match its production branch to the exact source branch.
+   Switching to Git integration requires a new project.
+2. Attach any custom domain in Pages and verify DNS and HTTPS before smoke
+   checks. Enable any private access gate before publishing.
+3. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` for deployment only.
+   Scope Pages Edit to that account. Restrict GitHub environment secrets to
+   the source branch through environment deployment rules. On GitLab, protect
+   the branch and use masked, protected variables scoped to that environment.
+4. For private sites, configure a separate service token and trusted origin
+   as described in [Production and staging](#production-and-staging).
+5. Confirm setup with the hosting team, then push the branch. Check that CI
+   published the expected commit to the intended project and environment.
+   Visit the public address, check canonical links including any base path,
+   and verify that the smoke job passed.
+
+### Optional organization site migration
+
+To try keeping a placeholder at `ORG.github.io`, publish it from a branch
+and verify it at that address **before committing the generated site**.
+Switch the [GitHub Pages publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+to GitHub Actions without adding a Pages publishing workflow. Commit the
+generated site and deploy through Cloudflare. Check both the Cloudflare
+public address and `ORG.github.io`. The previous placeholder remained visible
+in [one observed migration](https://github.com/rm-industries/forge/issues/512),
+but GitHub may stop serving it.
+
+## Troubleshoot Cloudflare Pages deployments
+
+Forge publishes static files only. Wrangler runs in a temporary directory with
+a copy of the validated `dist/` artifact and a generated upload configuration.
+Source Pages Functions and your project's Wrangler configuration stay behind.
+For a contact form, deploy an endpoint independently and point the form at it.
+
+For an existing site, compare your deploy job with a fresh project generated
+in a separate directory using the same CI provider, environment, project and
+branch. Copy the project check and isolated upload steps into your workflow
+together. Keep the protected branch rules, environment approvals and validated
+artifact download. Run the check before Wrangler and stop on any failure.
+
+- **Missing credentials** — Set `CLOUDFLARE_ACCOUNT_ID` and
+  `CLOUDFLARE_API_TOKEN` in the target GitHub environment's secrets or as
+  masked, protected GitLab variables scoped to that environment. Verify that
+  the deployment branch can access them.
+- **Cannot verify the project** — Confirm the account ID and exact project
+  name with the owner. Check that the token can read and edit Pages projects
+  in that account. A missing project and insufficient access can look alike.
+  If the project is absent, have the owner create it using Direct Upload.
+- **Source integration** — Select a separate Direct Upload project. Update
+  the project name in both the check and upload, including the temporary
+  configuration. Review the public URL and domain mapping before retrying.
+- **Branch mismatch** — Confirm the target environment before changing its
+  Pages production branch to match the deployment branch. If the workflow
+  targets the wrong project, correct that mapping instead.
+
+Retry through the authorized deployment workflow and verify the smoke check.
+
 ## Production and staging
 
 Use the [two-branch example](../packages/create-forge/README.md#protect-staging)

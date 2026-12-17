@@ -124,6 +124,20 @@ test('generates the requested CMS publish mode with token authentication and con
 
 const documentedLabelPattern = /^create_missing_label (\S+) /gmu;
 
+const assertPerformanceBudget = async (directory: string) => {
+  const guide = await readFile(join(directory, 'docs/performance-budget.md'), 'utf8');
+  const { scripts } = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
+  const { ci } = JSON.parse(await readFile(join(directory, '.lighthouserc.json'), 'utf8'));
+  assert.ok(scripts['lighthouse:ci']);
+  assert.match(guide, /Turnstile/u);
+  assert.match(guide, /npm run lighthouse:ci/u);
+  for (const [resource, maxNumericValue] of Object.entries({ script: 0, total: 125000 })) {
+    const key = `resource-summary:${resource}:size`;
+    assert.ok(guide.includes(key));
+    assert.deepEqual(ci.assert.assertions[key], ['error', { maxNumericValue }]);
+  }
+};
+
 /** README label setup must name exactly the labels the generated Dependabot configuration uses. */
 const assertDependabotLabelGuide = async (directory: string, repositoryDirectory: string, github: boolean) => {
   const readme = await readFile(join(directory, 'README.md'), 'utf8');
@@ -191,6 +205,7 @@ const assertGeneratedProject = async (directory: string, packageName: string, re
   if (!dependabot.includes(`directory: ${dependabotDirectory}`)) {
     throw new Error(`Generated fixture ${directory} has the wrong Dependabot directory.`);
   }
+  await assertPerformanceBudget(directory);
   await assertDependabotLabelGuide(directory, repositoryDirectory, true);
   if (await exists(join(directory, 'scripts/ci')))
     throw new Error('CI authoring files must not be delivered to consumers');
@@ -762,6 +777,30 @@ try {
   await writeFile(join(prefixedPagesDirectory, 'site-urls.json'), JSON.stringify({ staging: discovered }));
   await assert.rejects(gitlabBuildUrl(prefixedPagesDirectory), /path prefix/u);
 
+  const reminder = 'Before pushing, complete Cloudflare Pages setup in README.md';
+  assert.ok(!defaultOutput.includes(reminder));
+  const single = await runGenerator(executable, projectsDirectory, [
+    'single-site',
+    '--yes',
+    '--no-install',
+    '--no-git',
+    '--ci-providers',
+    'gitlab',
+    '--deployment',
+    JSON.stringify({
+      name: 'production',
+      sourceBranch: 'release',
+      target: 'cloudflare-pages',
+      project: 'single-site',
+      url: 'https://single-site.pages.dev',
+    }),
+  ]);
+  assert.ok(single.stdout.includes(reminder));
+  const singleDirectory = join(projectsDirectory, 'single-site');
+  const singleGuide = await readFile(join(singleDirectory, 'README.md'), 'utf8');
+  assert.match(singleGuide, /Primary CI is GitLab CI.*single-site.*release.*masked, protected GitLab variables/s);
+  assert.deepEqual(await validateInternalLinks(singleDirectory), []);
+
   const cloudflareDirectory = join(projectsDirectory, 'cloudflare-site');
   const cloudflareRun = await runGenerator(executable, projectsDirectory, [
     'cloudflare-site',
@@ -788,6 +827,7 @@ try {
       sourceBranch: 'dev',
       target: 'cloudflare-pages',
       project: 'staging-site',
+      smokeHeaders: { 'CF-Access-Client-Id': 'ACCESS_ID', 'CF-Access-Client-Secret': 'ACCESS_SECRET' },
       url: 'https://staging.example.com/preview/',
     }),
   ]);
@@ -796,7 +836,13 @@ try {
     devDependencies: Record<string, string>;
   };
   const cloudflareGuide = await readFile(join(cloudflareDirectory, 'README.md'), 'utf8');
+  await assertPerformanceBudget(cloudflareDirectory);
   await assertDependabotLabelGuide(cloudflareDirectory, cloudflareDirectory, true);
+  assert.ok(cloudflareRun.stdout.includes(reminder));
+  assert.match(
+    cloudflareGuide,
+    /Primary CI is GitHub Actions.*staging-site.*GitHub environment secrets.*SMOKE_TRUSTED_ORIGIN/s,
+  );
   if (!cloudflareRun.stdout.includes('Create missing Dependabot labels'))
     throw new Error('GitHub bootstrap output must point to Dependabot label setup.');
   for (const expected of ['staging-site', 'sourceBranch: dev', 'CLOUDFLARE_API_TOKEN', 'PUBLIC_SITE_URL'])
@@ -872,6 +918,8 @@ try {
     throw new Error('Cloudflare bootstrap must resolve Wrangler in the site lockfile without installing dependencies.');
   }
   await runGenerator('npm', cloudflareDirectory, ['ci', '--ignore-scripts', '--no-audit', '--no-fund']);
+  await symlink(join(cloudflareDirectory, 'node_modules'), join(singleDirectory, 'node_modules'), 'junction');
+  await runGenerator('npm', singleDirectory, ['run', 'format']);
   await runGenerator('npm', cloudflareDirectory, ['run', 'quality:core']);
   for (const output of ['admin', 'articles', 'about', 'rss.xml']) {
     if (await exists(join(cloudflareDirectory, 'dist', output)))
