@@ -54,6 +54,38 @@ or exclude a route merely to make CI pass. If a product requirement deliberately
 changes the budget, record the new three-run measurements, explain the user
 benefit and cost, and review the change in its pull request.
 
+## Revising a budget for a widget
+
+The starter limits are initial baselines. In a new or existing site, start
+with your committed limits and edit your own files. No regeneration, Cloudflare
+account, live widget or extra CLI flags are needed for this example.
+
+1. Before changing the site, run `npm run lighthouse:ci` from the project root.
+   Save `.lighthouseci/` elsewhere before the next run. In each JSON report,
+   find the script and total rows in `audits["resource-summary"].details.items`.
+   Record the median `transferSize` in bytes for each row across the three runs
+   per route. Confirm the reports include the page that will load the widget.
+   If needed, add its path to the sample in `scripts/run-lighthouse.ts` for
+   both builds.
+2. Repeat `npm run lighthouse:ci` with only the feature changed, using the same
+   content, browser, machine and network conditions. Inspect the reports even
+   if assertions fail. Check that the widget actually loaded during the audit.
+   Measure interaction-only requests separately in the browser network panel.
+3. Suppose a Turnstile check on a contact form could reduce spam. Illustrative
+   medians rise from 0 to 30,000 script bytes and from 100,000 to 136,000 total
+   bytes. The extra 36,000 bytes already include the script. Weigh the benefit
+   against slower loads and reliance on a third party. Try loading it only on
+   the form page before accepting the cost.
+4. If the team accepts those measurements, edit `ci.assert.assertions` in
+   [the Lighthouse configuration](../.lighthouserc.json). For example, set
+   `maxNumericValue` for `resource-summary:script:size` to `32000` and
+   `resource-summary:total:size` to `140000` for modest variation. Keep any
+   limit that still fits. These limits apply to every sampled route, so review
+   unrelated pages for new scripts too.
+5. Run `npm run lighthouse:ci` again. Confirm all assertions pass and compare
+   each route with the saved reports. Record the measurements, rationale and
+   approved limits in this guide and the pull request.
+
 ## Dependency note
 
 The template uses `@lhci/cli` `^0.16.1`. Version 0.16.1 pins Lighthouse 13.6.0. Forge keeps that upstream-tested

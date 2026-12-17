@@ -77,8 +77,8 @@ generated and ignored. CI retains them for failed runs.
 
 Run `npm run lighthouse:ci`, which rebuilds the site before auditing, and inspect `.lighthouseci/`. Confirm the test used
 the production build, then compare the failing route and resource type with
-`docs/performance-budget.md`. Optimize the change or document a deliberately
-reviewed budget revision; do not raise a threshold only to pass CI.
+the [performance budget](../templates/default/docs/performance-budget.md). Follow the Turnstile example
+to measure and review a change in an existing or new site before adjusting limits.
 
 ### The build succeeds but output is incomplete
 
