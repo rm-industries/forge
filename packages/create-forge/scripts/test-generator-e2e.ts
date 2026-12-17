@@ -918,6 +918,8 @@ try {
     throw new Error('Cloudflare bootstrap must resolve Wrangler in the site lockfile without installing dependencies.');
   }
   await runGenerator('npm', cloudflareDirectory, ['ci', '--ignore-scripts', '--no-audit', '--no-fund']);
+  await symlink(join(cloudflareDirectory, 'node_modules'), join(singleDirectory, 'node_modules'), 'junction');
+  await runGenerator('npm', singleDirectory, ['run', 'format']);
   await runGenerator('npm', cloudflareDirectory, ['run', 'quality:core']);
   for (const output of ['admin', 'articles', 'about', 'rss.xml']) {
     if (await exists(join(cloudflareDirectory, 'dist', output)))
