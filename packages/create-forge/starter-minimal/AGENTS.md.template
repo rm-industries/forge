@@ -7,8 +7,9 @@ social metadata. Astro owns the canonical URL and base path in
 
 Use Astro and TypeScript for routes and components. Compose public pages with
 [BaseLayout.astro](src/layouts/BaseLayout.astro). Use Tailwind CSS utilities and
-daisyUI components with semantic colors. Check changes in light (Latte) and
-dark (Mocha) modes and keep the skip link, keyboard focus, and one main landmark.
+daisyUI components with semantic colors.
+Follow the Catppuccin themes and check UI changes in both light (Latte) and dark (Mocha) modes.
+Keep the skip link, keyboard focus, and one main landmark.
 
 Run `npm run quality:core` for source and build checks. Run `npm run test:a11y`
 after layout or interaction changes and review production output with

@@ -75,7 +75,7 @@ const testCustomization = async () => {
             .replaceAll('designing-a-calm-starting-point', 'our-first-story')
             .replaceAll('Designing a calm starting point', 'Our first story')
             .replaceAll('A useful foundation, not a finished identity.', 'Meet our studio')
-            .replace("darkTheme: FlavorName = 'mocha'", "darkTheme: FlavorName = 'macchiato'");
+            .replace("catppuccinTheme('mocha')", "catppuccinTheme('macchiato')");
           if (updated !== original) await writeFile(path, updated);
         }
       }

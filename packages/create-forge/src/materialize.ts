@@ -29,6 +29,7 @@ import { defaultUrl, type GeneratorOptions } from './options';
 import { executeCommand, type CommandExecutor } from './process';
 import { deriveScheduleMinutes } from './schedule';
 import { templateTokenPrefix, templateTokens } from './template-tokens';
+import { applyThemeSetup, resolveThemeSetup, themeExclusions } from './theme-setup';
 import { writeProjectCi } from './write-ci';
 
 const templateWorkflowPathPattern = /^\.github\/workflows\/(project|security|automation|deployment)\.yml$/;
@@ -164,6 +165,8 @@ const customizeTemplate = async (
   const relativeProjectDirectory = relative(repositoryRoot, projectRoot);
   const projectDirectory = relativeProjectDirectory.split(sep).join('/') || '.';
   const dependabotDirectory = projectDirectory === '.' ? '/' : `/${projectDirectory}`;
+  // Theme edits may drop dependencies, so they precede package metadata and lock resolution.
+  await applyThemeSetup(projectRoot, resolveThemeSetup(options));
   const packagePath = join(projectRoot, 'package.json');
   const packageMetadata = JSON.parse(await readFile(packagePath, 'utf8')) as Record<string, unknown>;
   if (packageMetadata.name !== templateTokens.packageName) {
@@ -316,16 +319,19 @@ export const materializeProject = async (options: GeneratorOptions, context: Mat
     throw new MaterializationError(`Project root ${projectRoot} must be inside repository root ${repositoryRoot}.`);
   }
   const ciPrefix = options.ciPrefix === undefined ? deriveCiPrefix(projectPath) : validateCiPrefix(options.ciPrefix);
+  const excludedThemeFiles = new Set(themeExclusions(resolveThemeSetup(options)));
   const templateDirectory = resolveTemplateDirectory(context.templateDirectory);
   const repositoryStat = await getPathStat(repositoryRoot);
   if (repositoryStat && (repositoryStat.isSymbolicLink() || !repositoryStat.isDirectory())) {
     throw new MaterializationError(`Unsafe repository root ${repositoryRoot}: expected a regular directory.`);
   }
-  let files = (await listTemplateFiles(templateDirectory)).map((file) => {
-    const path = file.relativePath.split(sep).join('/');
-    const workflow = templateWorkflowPathPattern.exec(path);
-    return workflow ? { ...file, relativePath: workflowPath(workflow[1]!, ciPrefix).split('/').join(sep) } : file;
-  });
+  let files = (await listTemplateFiles(templateDirectory))
+    .filter((file) => !excludedThemeFiles.has(file.relativePath.split(sep).join('/')))
+    .map((file) => {
+      const path = file.relativePath.split(sep).join('/');
+      const workflow = templateWorkflowPathPattern.exec(path);
+      return workflow ? { ...file, relativePath: workflowPath(workflow[1]!, ciPrefix).split('/').join(sep) } : file;
+    });
   let cloudflareVersion: string | undefined;
   if (options.deployments?.some((deployment) => deployment.target === 'cloudflare-pages')) {
     const defaults = JSON.parse(

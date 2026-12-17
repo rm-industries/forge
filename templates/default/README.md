@@ -223,7 +223,7 @@ to the generated `.lighthouseci/` directory; CI retains them for seven days even
 when an assertion fails.
 
 The configured exclusions cover only generated output, dependency directories,
-and tool artifacts. Stylelint's exceptions recognize Tailwind and DaisyUI
+and tool artifacts. Stylelint's exceptions recognize Tailwind and daisyUI
 directives used by `src/styles/global.css`; they do not suppress ordinary CSS
 rules. Knip uses its Astro integration without an ignore list, and Oxlint uses
 its recommended defaults without project-specific rule suppression.
@@ -258,7 +258,7 @@ selected through the generator input contract.
 
 ## Styling and themes
 
-The template uses Tailwind CSS v4 through its Vite plugin, DaisyUI, and the
+The template uses Tailwind CSS v4 through its Vite plugin, daisyUI, and the
 Tailwind typography plugin. Catppuccin Latte is the default light theme and
 Mocha is selected automatically for dark color-scheme preferences. All four
 Catppuccin flavors are available by setting `data-theme` on the document:
@@ -270,7 +270,9 @@ Catppuccin flavors are available by setting `data-theme` on the document:
 
 Global styles live in `src/styles/global.css`; print-safe rules live in
 `src/styles/print.css`; and theme configuration lives in `src/themes/`. The
-default automatic theme behavior requires no client-side JavaScript.
+default automatic theme behavior requires no client-side JavaScript. The
+[themes guide](docs/guides/themes-and-accessibility.md#change-colors-or-add-a-theme)
+explains how to change the supported color schemes.
 
 ### Fonts
 
@@ -325,7 +327,7 @@ Reusable components are organized by responsibility:
 - `navigation/Footer.astro` renders site identity and optional social links;
 - `navigation/Pagination.astro` provides typed previous and next navigation;
 - `ui/Container.astro` provides consistent responsive content widths; and
-- `ui/Card.astro` provides linked and non-linked DaisyUI card surfaces with typed sizing.
+- `ui/Card.astro` provides linked and non-linked daisyUI card surfaces with typed sizing.
 
 The template follows the operating-system light or dark preference and does not
 include a theme control. This keeps the default experience functional without

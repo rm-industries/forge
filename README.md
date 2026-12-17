@@ -96,7 +96,7 @@ not duplicated website copies. Check links both locally and at `/forge/`.
 
 Keep the canonical anvil/sparks paths and complete transparent `160 × 160`
 view box in the logo and favicon; navigation marks stay square and at least
-`32 × 32`. Use Latte/Mocha text and Lavender sparks. Reuse DaisyUI primitives,
+`32 × 32`. Use Latte/Mocha text and Lavender sparks. Reuse daisyUI primitives,
 semantic theme tokens, Fira Sans prose and Fira Code technical labels; fixed
 Catppuccin colors belong only in static assets. Illustrations show define,
 generate and own as a numbered content pipeline, without relying on color alone.
@@ -231,6 +231,36 @@ and `npm run lighthouse:ci` must check the newly built page. A broken build must
 stop both before a preview starts. The `:prebuilt` commands must check an
 existing build without rebuilding or changing it. GitHub runs this check in the
 primary generator runtime, next to the generated CMS check.
+
+### Generated theme verification
+
+Run `node packages/create-forge/scripts/test-generated-themes.ts` after `npm ci`.
+It packs the generator, installs one site's dependencies and Chromium, and
+generates representative theme setups that share them. Each site must build and
+pass its own `tests/theme.spec.ts` and `tests/accessibility.spec.ts` in
+Chromium. Sites cover:
+
+- Catppuccin: light-only on the minimal starter and dark-only on the default
+  starter. Each passes its static checks and unit coverage, then follows its
+  generated guide to add the other flavor (copy the theme file, register it and
+  list it in the settings) and passes the same checks and the theme and
+  accessibility specs as a system site. Template CI covers the system setup in
+  three browsers.
+- Custom: the system setup on the default starter, which also passes its static
+  checks, unit coverage and Lighthouse. It then pastes daisyUI theme generator
+  CSS over the default palette, rebuilds and checks the new rendered colors, that
+  the settings test names the browser color to update, and that the theme spec
+  passes after that edit. Following the generated guide, it then removes the dark
+  scheme and checks the light-only site.
+- Custom fixed schemes: light-only on the minimal starter and dark-only on the
+  default starter. Each follows its generated guide to add the other scheme by
+  pasting generator CSS and adding a settings entry, then passes its static
+  checks, unit coverage and theme and accessibility specs as a system site.
+
+The packed generator test builds every theme setup for both starters and checks
+its types and its unit tests, including its theme settings test, with their
+coverage thresholds, without a browser. GitHub runs this check in the primary
+generator runtime.
 
 ### Generated CMS save verification
 

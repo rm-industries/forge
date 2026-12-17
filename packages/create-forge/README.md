@@ -67,6 +67,8 @@ available without creating a project.
 | ------------------------ | ------------------------------ | ------------------------------------------------------------ |
 | Destination              | positional directory           | Current directory (`.`)                                      |
 | Starter                  | `--starter`                    | `default` (also accepts `minimal`)                           |
+| Theme preset             | `--theme`                      | `catppuccin` (also accepts `custom`)                         |
+| Color schemes            | `--color-scheme`               | `system` (also accepts `light` or `dark`)                    |
 | Package name             | `--name`                       | Destination basename                                         |
 | Site name                | `--site-name`                  | Humanized package name                                       |
 | Description              | `--description`                | `A content-driven website built with Forge`                  |
@@ -103,6 +105,38 @@ npm `^10.9.0 || ^11.0.0`. Generated projects require Node 24.15.0 or newer on No
 Both starters write the publisher kind to `structuredData.kind` in
 `src/config/site.ts`. See the generated `docs/guides/structured-data.md` for
 optional business details, CMS overrides and JSON-LD validation.
+
+## Themes and color schemes
+
+`--theme` picks the starter palette and `--color-scheme` the schemes the site
+supports. Each flag defaults independently, so `--theme custom` alone follows the
+operating system and `--color-scheme light` alone uses Catppuccin. Both
+starters accept every combination. `system` switches palettes with the visitor's
+light or dark preference in CSS alone; `light` and `dark` ship one fixed palette.
+Generated projects keep their palette settings in `src/themes/site-theme.ts`,
+which also drives the browser theme color and the web app manifest. The generated
+`docs/guides/themes-and-accessibility.md` explains how to change them later.
+
+### Catppuccin preset
+
+The default preset uses [Catppuccin](https://catppuccin.com/) through
+`@catppuccin/daisyui`. `system` follows the operating system between Latte and
+Mocha and keeps Frappé and Macchiato available as explicit `data-theme`
+selections. `light` ships only Latte and `dark` only Mocha.
+
+### Custom preset
+
+`--theme custom` ships two independently designed neutral palettes,
+`neutral-light` and `neutral-dark`, as native
+[daisyUI theme](https://daisyui.com/docs/themes/) blocks in one editable
+`src/styles/themes.css`. The project has no Catppuccin files, dependencies or
+guidance. To change colors later, paste CSS from the
+[daisyUI theme generator](https://daisyui.com/theme-generator/) over a block and
+update that palette's browser color in `src/themes/site-theme.ts`; no Forge
+command is needed. `light` ships only `neutral-light` and `dark` only
+`neutral-dark`, and the generated theme guide explains how to add or remove a
+scheme later. To adopt custom palettes in an existing project by hand, follow
+[the themes guide](../../docs/themes-and-accessibility.md#adopt-custom-palettes-in-an-existing-project).
 
 ## Minimal starter
 

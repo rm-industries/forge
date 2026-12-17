@@ -39,8 +39,8 @@ project's editors before deployment.
 ## Automated companion checks
 
 Run `npm run test:a11y` after each manual review. The suite applies axe-core's
-WCAG 2.0, 2.1, and 2.2 A/AA rules to representative public routes in both
-default color schemes. It also asserts landmarks, level-one headings, skip-link
+WCAG 2.0, 2.1, and 2.2 A/AA rules to representative public routes under light
+and dark operating-system preferences. It also asserts landmarks, level-one headings, skip-link
 behavior, responsive overflow, current-page navigation, and reduced motion.
 Serious or critical axe violations block the browser-test job.
 

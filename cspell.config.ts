@@ -54,6 +54,7 @@ export default defineConfig({
     'lockfiles',
     'Macchiato',
     'Mohandas',
+    'oklch',
     'prefersdark',
     'preminor',
     'prerender',

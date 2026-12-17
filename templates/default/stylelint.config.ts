@@ -6,7 +6,7 @@ export default {
     'at-rule-no-unknown': [
       true,
       {
-        // These directives are parsed by Tailwind and DaisyUI during the build.
+        // These directives are parsed by Tailwind and daisyUI during the build.
         ignoreAtRules: ['apply', 'plugin', 'theme'],
       },
     ],

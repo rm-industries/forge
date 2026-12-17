@@ -76,3 +76,8 @@ await writeFile(
   join(cloudflareDirectory, 'package.json'),
   `${JSON.stringify({ devDependencies: { wrangler } }, undefined, 2)}\n`,
 );
+
+// Theme presets add or replace project files at generation time (see src/theme-setup/).
+await cp(join(packageDirectory, 'theme-presets'), join(packageDirectory, 'dist', 'theme-presets'), {
+  recursive: true,
+});
