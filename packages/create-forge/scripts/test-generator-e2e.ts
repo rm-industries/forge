@@ -124,6 +124,20 @@ test('generates the requested CMS publish mode with token authentication and con
 
 const documentedLabelPattern = /^create_missing_label (\S+) /gmu;
 
+const assertPerformanceBudget = async (directory: string) => {
+  const guide = await readFile(join(directory, 'docs/performance-budget.md'), 'utf8');
+  const { scripts } = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
+  const { ci } = JSON.parse(await readFile(join(directory, '.lighthouserc.json'), 'utf8'));
+  assert.ok(scripts['lighthouse:ci']);
+  assert.match(guide, /Turnstile/u);
+  assert.match(guide, /npm run lighthouse:ci/u);
+  for (const [resource, maxNumericValue] of Object.entries({ script: 0, total: 125000 })) {
+    const key = `resource-summary:${resource}:size`;
+    assert.ok(guide.includes(key));
+    assert.deepEqual(ci.assert.assertions[key], ['error', { maxNumericValue }]);
+  }
+};
+
 /** README label setup must name exactly the labels the generated Dependabot configuration uses. */
 const assertDependabotLabelGuide = async (directory: string, repositoryDirectory: string, github: boolean) => {
   const readme = await readFile(join(directory, 'README.md'), 'utf8');
@@ -191,6 +205,7 @@ const assertGeneratedProject = async (directory: string, packageName: string, re
   if (!dependabot.includes(`directory: ${dependabotDirectory}`)) {
     throw new Error(`Generated fixture ${directory} has the wrong Dependabot directory.`);
   }
+  await assertPerformanceBudget(directory);
   await assertDependabotLabelGuide(directory, repositoryDirectory, true);
   if (await exists(join(directory, 'scripts/ci')))
     throw new Error('CI authoring files must not be delivered to consumers');
@@ -796,6 +811,7 @@ try {
     devDependencies: Record<string, string>;
   };
   const cloudflareGuide = await readFile(join(cloudflareDirectory, 'README.md'), 'utf8');
+  await assertPerformanceBudget(cloudflareDirectory);
   await assertDependabotLabelGuide(cloudflareDirectory, cloudflareDirectory, true);
   if (!cloudflareRun.stdout.includes('Create missing Dependabot labels'))
     throw new Error('GitHub bootstrap output must point to Dependabot label setup.');
