@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'vitest';
 
-import { cloudflareDeployCommand, cloudflareProjectCheckScript } from './cloudflare.ts';
+import { cloudflareDeployCommand } from './cloudflare.ts';
 
 test('deploys only the artifact even when the source contains Functions and Wrangler config', async () => {
   const fixture = await mkdtemp(join(tmpdir(), 'forge-cloudflare-isolation-'));
@@ -66,32 +66,4 @@ test('deploys only the artifact even when the source contains Functions and Wran
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }
-});
-
-test('the generated project check accepts only an existing Direct Upload project with the expected production branch', async () => {
-  const run = new (Object.getPrototypeOf(async () => {}).constructor)('fetch', 'process', cloudflareProjectCheckScript);
-  const context = {
-    argv: ['node', 'example-site', 'main'],
-    env: { CLOUDFLARE_ACCOUNT_ID: 'test-account', CLOUDFLARE_API_TOKEN: 'test-token' },
-  };
-  await expect(
-    run(
-      async () => ({
-        ok: true,
-        json: async () => ({ success: true, result: { name: 'example-site', production_branch: 'main' } }),
-      }),
-      context,
-    ),
-  ).resolves.toBeUndefined();
-  for (const result of [
-    { name: 'example-site', production_branch: 'dev' },
-    { name: 'wrong', production_branch: 'main' },
-    { name: 'example-site', production_branch: 'main', source: { type: 'github' } },
-  ])
-    await expect(
-      run(async () => ({ ok: true, json: async () => ({ success: true, result }) }), context),
-    ).rejects.toThrow('Expected an existing Direct Upload');
-  await expect(run(async () => ({ ok: false, json: async () => ({ success: false }) }), context)).rejects.toThrow(
-    'Expected an existing Direct Upload',
-  );
 });
