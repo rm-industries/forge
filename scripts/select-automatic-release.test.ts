@@ -1,6 +1,11 @@
 import { expect, test } from 'vitest';
 
-import { requiresManualBaseline, selectAutomaticRelease } from './select-automatic-release.ts';
+import {
+  requirePublishedPredecessor,
+  matchesEngineUpgrade,
+  requiresManualBaseline,
+  selectAutomaticRelease,
+} from './select-automatic-release.ts';
 
 const input = {
   repository: 'rm-industries/forge',
@@ -124,5 +129,84 @@ test('keeps frontmatter releases outside reviewed automatic sources', () => {
       },
       files: ['packages/markdownlint-frontmatter/package.json', 'packages/markdownlint-frontmatter/CHANGELOG.md'],
     }),
+  ).toBeUndefined();
+});
+
+const engine = {
+  ...input,
+  pullRequest: {
+    ...input.pullRequest,
+    head: { ...input.pullRequest.head, ref: 'automation/oxfmt-0.83.0', sha: 'c'.repeat(40) },
+  },
+  files: [
+    'package.json',
+    'package-lock.json',
+    ...[
+      'package.json',
+      'CHANGELOG.md',
+      'native/Cargo.toml',
+      'native/Cargo.lock',
+      'README.md',
+      'src/index.test.ts',
+      'src/resolve-options.test.ts',
+      'test/packed-browser.ts',
+    ].map((file) => 'packages/browser-oxfmt/' + file),
+  ],
+  versions: { ...input.versions, 'browser-oxfmt': { previous: '0.1.5', current: '0.1.6' } },
+  enginePublishingVerified: true,
+  reviews: [
+    {
+      state: 'APPROVED',
+      commit_id: 'c'.repeat(40),
+      author_association: 'MEMBER',
+      user: { type: 'User', login: 'reviewer' },
+    },
+  ],
+};
+test('requires verified publishing and maintainer approval of the exact engine head', () => {
+  expect(selectAutomaticRelease(engine)).toBe('browser-oxfmt');
+  for (const change of [
+    { enginePublishingVerified: false },
+    { reviews: [] },
+    { reviews: [{ ...engine.reviews[0]!, commit_id: input.sha }] },
+    { files: [...engine.files, 'package-other.json'] },
+    { sha: 'b'.repeat(40) },
+    { appLogin: 'other[bot]' },
+  ])
+    expect(selectAutomaticRelease({ ...engine, ...change })).toBeUndefined();
+  for (const current of ['0.1.7', '0.2.0', '0.1.6-beta.1'])
+    expect(
+      selectAutomaticRelease({
+        ...engine,
+        versions: { ...engine.versions, 'browser-oxfmt': { previous: '0.1.5', current } },
+      }),
+    ).toBeUndefined();
+});
+
+test('requires a clean engine baseline and exact regenerated files including locks', () => {
+  expect(requiresManualBaseline('browser-oxfmt', ['packages/browser-oxfmt/package.json'])).toBe(true);
+  expect(requiresManualBaseline('browser-oxfmt', [])).toBe(false);
+  const expected = { tree: 'a'.repeat(40), sourceSha: 'b'.repeat(40), target: '0.83.0' };
+  const lock = 'source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v0.83.0#' + expected.sourceSha + '"';
+  expect(matchesEngineUpgrade(expected, expected.tree, lock)).toBe(true);
+  expect(matchesEngineUpgrade(expected, input.pullRequest.head.ref, lock)).toBe(false);
+  expect(matchesEngineUpgrade(expected, expected.tree, lock.replace(expected.sourceSha, input.sha))).toBe(false);
+});
+
+test('requires the exact predecessor on npm before automatic publication', () => {
+  expect(() => requirePublishedPredecessor('0.1.5', '')).toThrow('published');
+  expect(() => requirePublishedPredecessor('0.1.5', '0.1.4')).toThrow('published');
+  expect(() => requirePublishedPredecessor('0.1.5', '0.1.5')).not.toThrow();
+});
+test('accepts a corrected engine proposal after the reviewer approves the new head', () => {
+  const approval = engine.reviews[0]!;
+  expect(
+    selectAutomaticRelease({
+      ...engine,
+      reviews: [{ ...approval, state: 'CHANGES_REQUESTED', commit_id: input.sha }, approval],
+    }),
+  ).toBe('browser-oxfmt');
+  expect(
+    selectAutomaticRelease({ ...engine, reviews: [approval, { ...approval, state: 'CHANGES_REQUESTED' }] }),
   ).toBeUndefined();
 });

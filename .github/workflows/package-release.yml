@@ -86,6 +86,7 @@ jobs:
         id: automatic
         env:
           GH_TOKEN: ${{ github.token }}
+          BROWSER_OXFMT_AUTO_VERIFIED: ${{ vars.BROWSER_OXFMT_AUTO_VERIFIED }}
           APP_SLUG: ${{ steps.automation-app.outputs.app-slug }}
         run: node scripts/select-automatic-release.ts >> "$GITHUB_OUTPUT"
 
@@ -144,6 +145,13 @@ jobs:
       - name: Run release quality gate
         run: npm run quality
         if: github.event_name != 'push' || github.ref_type == 'tag' || steps.automatic.outputs.eligible == 'true'
+
+      - name: Recheck packed engine and CMS behavior
+        if: steps.automatic.outputs.package == 'browser-oxfmt'
+        run: |
+          npx playwright install --with-deps chromium firefox webkit
+          npm run test:browser --workspace @rm-industries/browser-oxfmt
+          node packages/browser-oxfmt/test/sveltia-serialization.ts
 
       - name: Pack release artifact
         env:
