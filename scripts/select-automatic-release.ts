@@ -1,9 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { inc, prerelease, valid } from 'semver';
+
+import { prepareOxfmtUpgrade } from './prepare-oxfmt-upgrade.ts';
 
 const commitShaPattern = /^[a-f0-9]{40}$/;
 type PullRequest = {
@@ -11,9 +14,46 @@ type PullRequest = {
   merge_commit_sha: string;
   user: { login: string };
   base: { ref: string; repo: { full_name: string } };
-  head: { ref: string; repo: { full_name: string } | null };
+  head: { sha?: string; ref: string; repo: { full_name: string } | null };
 };
+type Review = { state: string; commit_id: string; author_association: string; user: { type: string; login: string } };
+function approved(reviews: Review[], head?: string) {
+  const decisions = new Map<string, Review>();
+  for (const review of reviews) {
+    if (review.user.type !== 'User' || !['OWNER', 'MEMBER', 'COLLABORATOR'].includes(review.author_association))
+      continue;
+    if (['CHANGES_REQUESTED', 'APPROVED', 'DISMISSED'].includes(review.state)) decisions.set(review.user.login, review);
+  }
+  const latest = [...decisions.values()];
+  return (
+    Boolean(head) &&
+    !latest.some((review) => review.state === 'CHANGES_REQUESTED') &&
+    latest.some((review) => review.state === 'APPROVED' && review.commit_id === head)
+  );
+}
+
+export function requirePublishedPredecessor(previousVersion: string, registryVersion: string) {
+  if (registryVersion !== previousVersion) throw new Error('The previous package version must already be published.');
+}
+
 const releaseSources = {
+  'browser-oxfmt': {
+    branch: 'automation/oxfmt-',
+    files: [
+      'package.json',
+      'package-lock.json',
+      ...[
+        'package.json',
+        'CHANGELOG.md',
+        'native/Cargo.toml',
+        'native/Cargo.lock',
+        'README.md',
+        'src/index.test.ts',
+        'src/resolve-options.test.ts',
+        'test/packed-browser.ts',
+      ].map((file) => 'packages/browser-oxfmt/' + file),
+    ],
+  },
   'content-model': {
     branch: 'automation/peer-',
     files: [
@@ -32,13 +72,17 @@ export function selectAutomaticRelease({
   sha,
   files,
   versions,
+  reviews = [],
+  enginePublishingVerified = false,
 }: {
   pullRequest: PullRequest;
   repository: string;
   appLogin: string;
   sha: string;
   files: string[];
-  versions: Record<'content-model' | 'create-forge', { previous: string; current: string }>;
+  reviews?: Review[];
+  enginePublishingVerified?: boolean;
+  versions: Partial<Record<'browser-oxfmt' | 'content-model' | 'create-forge', { previous: string; current: string }>>;
 }) {
   if (!commitShaPattern.test(sha)) throw new Error('Release commit must be a full SHA.');
   if (
@@ -64,7 +108,20 @@ export function selectAutomaticRelease({
       !files.includes(`packages/${packageSlug}/CHANGELOG.md`)
     )
       continue;
-    const { previous, current } = versions[packageSlug];
+    if (packageSlug === 'browser-oxfmt') {
+      const target = pullRequest.head.ref.slice(source.branch.length);
+      if (
+        !enginePublishingVerified ||
+        valid(target) !== target ||
+        prerelease(target) ||
+        !approved(reviews, pullRequest.head.sha) ||
+        !source.files.every((file) => files.includes(file))
+      )
+        continue;
+    }
+    const version = versions[packageSlug];
+    if (!version) continue;
+    const { previous, current } = version;
     if (
       !valid(previous) ||
       !valid(current) ||
@@ -78,7 +135,8 @@ export function selectAutomaticRelease({
   return undefined;
 }
 
-export function requiresManualBaseline(slug: 'content-model' | 'create-forge', files: string[]) {
+export function requiresManualBaseline(slug: 'browser-oxfmt' | 'content-model' | 'create-forge', files: string[]) {
+  if (slug === 'browser-oxfmt') return files.some(Boolean);
   const packageRoot = `packages/${slug}/`;
   const metadataFiles = ['package.json', 'CHANGELOG.md', 'README.md', 'vitest.config.ts'];
   return files.some((file) => {
@@ -92,7 +150,56 @@ export function requiresManualBaseline(slug: 'content-model' | 'create-forge', f
   });
 }
 
-function run() {
+export function matchesEngineUpgrade(
+  expected: { tree: string; target: string; sourceSha: string },
+  tree: string,
+  lock: string,
+) {
+  const sources = lock
+    .split('\n')
+    .filter((line) => line.startsWith('source = "git+https://github.com/oxc-project/oxc.git?'));
+  return (
+    tree === expected.tree &&
+    sources.length > 0 &&
+    sources.every(
+      (line) =>
+        line ===
+        `source = "git+https://github.com/oxc-project/oxc.git?tag=oxfmt_v${expected.target}#${expected.sourceSha}"`,
+    )
+  );
+}
+
+// Reproduce the proposal from the first parent, including both dependency resolvers.
+// A separate index lets Git compare every tracked byte and file mode with the merge.
+async function verifyEngineUpgrade(target: string) {
+  const cwd = mkdtempSync(resolve(tmpdir(), 'forge-oxfmt-'));
+  try {
+    const git = (...args: string[]) =>
+      execFileSync('git', ['--work-tree', cwd, ...args], {
+        encoding: 'utf8',
+        env: { ...process.env, GIT_INDEX_FILE: resolve(cwd, '.index') },
+      }).trim();
+    git('read-tree', 'HEAD^');
+    git('checkout-index', '--all');
+    const plan = await prepareOxfmtUpgrade(cwd, target);
+    if (!plan.changed || !plan.sourceSha) return false;
+    const run = (command: string, ...args: string[]) =>
+      execFileSync(command, args, { cwd, stdio: ['ignore', 'ignore', 'inherit'] });
+    run('npm', 'install', '--package-lock-only', '--ignore-scripts');
+    run('cargo', 'metadata', '--format-version', '1', '--manifest-path', 'packages/browser-oxfmt/native/Cargo.toml');
+    run(resolve('node_modules/.bin/oxfmt'), '--write', 'package.json', 'package-lock.json', 'packages/browser-oxfmt');
+    git('add', '-u');
+    return matchesEngineUpgrade(
+      { tree: git('write-tree'), target, sourceSha: plan.sourceSha },
+      git('rev-parse', 'HEAD^{tree}'),
+      readFileSync('packages/browser-oxfmt/native/Cargo.lock', 'utf8'),
+    );
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+async function run() {
   const repository = process.env.GITHUB_REPOSITORY;
   const sha = process.env.GITHUB_SHA;
   const appSlug = process.env.APP_SLUG;
@@ -117,6 +224,24 @@ function run() {
       return [slug, { previous, current }];
     }),
   ) as Parameters<typeof selectAutomaticRelease>[0]['versions'];
+  const enginePublishingVerified = process.env.BROWSER_OXFMT_AUTO_VERIFIED === 'true';
+  const reviews =
+    enginePublishingVerified && pullRequest.head.ref.startsWith(releaseSources['browser-oxfmt'].branch)
+      ? (
+          JSON.parse(
+            execFileSync(
+              'gh',
+              [
+                'api',
+                '--paginate',
+                '--slurp',
+                `repos/${repository}/pulls/${candidates[0]!.number}/reviews?per_page=100`,
+              ],
+              { encoding: 'utf8' },
+            ),
+          ) as Review[][]
+        ).flat()
+      : [];
   const selected = selectAutomaticRelease({
     pullRequest,
     repository,
@@ -124,9 +249,11 @@ function run() {
     sha,
     files,
     versions,
+    enginePublishingVerified,
+    reviews,
   });
   if (selected) {
-    const previousVersion = versions[selected].previous;
+    const previousVersion = versions[selected]!.previous;
     const tag = `${selected}-v${previousVersion}`;
     let releasedSha: string;
     try {
@@ -142,9 +269,20 @@ function run() {
     execFileSync('git', ['fetch', '--no-tags', '--depth=1', 'origin', releasedSha], {
       stdio: ['ignore', 'ignore', 'inherit'],
     });
-    const changes = execFileSync('git', ['diff', '--name-only', releasedSha, 'HEAD', '--', `packages/${selected}`], {
-      encoding: 'utf8',
-    })
+    const changes = execFileSync(
+      'git',
+      [
+        'diff',
+        '--name-only',
+        releasedSha,
+        selected === 'browser-oxfmt' ? 'HEAD^' : 'HEAD',
+        '--',
+        `packages/${selected}`,
+      ],
+      {
+        encoding: 'utf8',
+      },
+    )
       .trim()
       .split('\n');
     if (requiresManualBaseline(selected, changes)) {
@@ -154,13 +292,21 @@ function run() {
       console.log('eligible=false');
       return;
     }
+    if (
+      selected === 'browser-oxfmt' &&
+      !(await verifyEngineUpgrade(pullRequest.head.ref.slice(releaseSources['browser-oxfmt'].branch.length)))
+    ) {
+      console.error('::notice::Engine upgrade differs from the regenerated proposal. Use a reviewed tag release.');
+      console.log('eligible=false');
+      return;
+    }
     const registryVersion = execFileSync('npm', ['view', `@rm-industries/${selected}@${previousVersion}`, 'version'], {
       encoding: 'utf8',
     }).trim();
-    if (registryVersion !== previousVersion) throw new Error('The previous package version must already be published.');
+    requirePublishedPredecessor(previousVersion, registryVersion);
   }
   console.log(`eligible=${Boolean(selected)}`);
   if (selected) console.log(`package=${selected}`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) run();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run();
