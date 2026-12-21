@@ -9,13 +9,12 @@ const articles = sveltiaConfig.collections.find(
 const fields = articles && 'fields' in articles ? articles.fields : [];
 
 test('derives the article collection from the shared model', () => {
-  expect(fields.map(({ name }) => name)).toEqual([...Object.keys(articleContentModel.fields), 'body']);
+  const expectedNames = [...Object.keys(articleContentModel.fields), 'body'];
+  expect(fields).toEqual(expectedNames.map((name) => expect.objectContaining({ name })));
 });
 
 test('exposes tags as a default-empty list derived from the article model', () => {
-  const tags = fields.find(({ name }) => name === 'tags');
-
-  expect(tags).toEqual({
+  expect(fields).toContainEqual({
     name: 'tags',
     label: 'Tags',
     after_input: 'Use a few concise topics that help readers understand the article.',
