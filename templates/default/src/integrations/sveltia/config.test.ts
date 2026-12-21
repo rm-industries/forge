@@ -8,10 +8,11 @@ test('derives CMS collections and fields from every shared model', () => {
   for (const model of contentModels) {
     const collection = sveltiaConfig.collections.find(({ name }) => name === model.name);
     const fields = collection && 'files' in collection ? collection.files[0]?.fields : collection?.fields;
-    expect(fields?.map(({ name }) => name)).toEqual([
+    const expectedNames = [
       ...Object.keys(model.fields),
       ...('body' in model && model.body ? [model.body.name ?? 'body'] : []),
-    ]);
+    ];
+    expect(fields).toEqual(expectedNames.map((name) => expect.objectContaining({ name })));
   }
 });
 
