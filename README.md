@@ -373,6 +373,15 @@ review. Keep action pins immutable, permissions least-privileged, secrets away
 from untrusted PR code, and network findings separate from deterministic quality.
 Report vulnerabilities privately through [SECURITY.md](SECURITY.md).
 
+Peer Compatibility Updates checks Sveltia and markdownlint independently each
+Friday. To retry, run the workflow on `main` with dependency `markdownlint`
+and an exact stable version, or leave the version empty for npm latest.
+Supported versions need no PR. A new line must pass repository quality and
+packed rule checks on both 0.42.0 and the target. Check the run summary for
+lookup or validation failures. Retry the same target to update the existing
+`automation/peer-markdownlint` PR. After review and merge, publish the
+markdownlint-frontmatter patch manually through the protected tag workflow.
+
 Peer automation resolves exact registry versions, reinstalls the proposed root lock
 and tests core/adapters before extending conservative peer bounds. An
 incompatible peer update is rejected with a recorded reason, not a widened

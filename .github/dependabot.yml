@@ -72,6 +72,12 @@ updates:
           - version-update:semver-major
           - version-update:semver-minor
           - version-update:semver-patch
+      # Peer Compatibility Updates owns the root and rule development versions.
+      - dependency-name: markdownlint
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
     cooldown:
       default-days: 7
       semver-major-days: 21

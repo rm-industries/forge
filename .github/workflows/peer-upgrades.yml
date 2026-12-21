@@ -18,17 +18,22 @@ on: # yamllint disable-line rule:truthy
 
 permissions: {}
 
-concurrency:
-  group: peer-compatibility-updates
-  cancel-in-progress: false
-
 defaults:
   run:
     shell: bash
 
 jobs:
   prepare:
-    name: Prepare compatibility update
+    name: Prepare compatibility update for ${{ matrix.dependency }}
+    strategy:
+      fail-fast: false
+      matrix:
+        dependency: ${{ fromJSON(github.event_name == 'schedule' && '["@sveltia/cms","markdownlint"]' || format('[{0}]', toJSON(inputs.dependency))) }}
+    concurrency:
+      group: peer-compatibility-updates-${{ matrix.dependency }}
+      cancel-in-progress: false
+    env:
+      DEPENDENCY: ${{ matrix.dependency }}
     runs-on: ubuntu-latest
 
     permissions:
@@ -59,25 +64,29 @@ jobs:
       - name: Prepare peer compatibility change
         id: prepare
         env:
-          DEPENDENCY: ${{ inputs.dependency || '@sveltia/cms' }}
           TARGET_VERSION: ${{ inputs.version }}
         run: |
           target_version="$TARGET_VERSION"
           if [[ -z "$target_version" ]]; then
-            target_version=$(npm view "$DEPENDENCY@latest" version)
+            if ! target_version=$(npm view "$DEPENDENCY@latest" version) || [[ -z "$target_version" ]]; then
+              echo "::error title=Peer lookup failed::Could not resolve $DEPENDENCY@latest."
+              echo "Registry lookup failed for $DEPENDENCY@latest." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
           fi
           arguments=("$DEPENDENCY" --write --version "$target_version")
           if ! plan=$(npm run --silent peer:prepare -- "${arguments[@]}"); then
-            echo '::error title=Peer lookup failed::Could not resolve or prepare the requested peer dependency update.'
+            echo '::error title=Peer preparation failed::Invalid target or manifest.'
             {
               echo '## Peer compatibility update'
               echo ''
-              echo 'Preparation failed. Review the annotated step logs for the registry or manifest error.'
+              echo 'Preparation failed. Check the requested version and manifests.'
             } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           {
             echo "plan=$plan"
+            echo "WORKSPACE=$(jq -r .workspace <<< "$plan")" >> "$GITHUB_ENV"
             echo "changed=$(jq -r .changed <<< "$plan")"
             echo "dependency=$(jq -r .dependency <<< "$plan")"
             echo "target=$(jq -r .targetVersion <<< "$plan")"
@@ -93,7 +102,7 @@ jobs:
             echo "| Target version | $(jq -r .targetVersion <<< "$plan") |"
             echo "| Development range | $(jq -r .previousDevelopmentRange <<< "$plan") → $(jq -r .nextDevelopmentRange <<< "$plan") |"
             echo "| Peer range | $(jq -r .previousPeerRange <<< "$plan") → $(jq -r .nextPeerRange <<< "$plan") |"
-            echo "| Content-model version | $(jq -r .previousPackageVersion <<< "$plan") → $(jq -r .nextPackageVersion <<< "$plan") |"
+            echo "| Package version | $(jq -r .previousPackageVersion <<< "$plan") → $(jq -r .nextPackageVersion <<< "$plan") |"
             echo "| Change required | $(jq -r .changed <<< "$plan") |"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -107,17 +116,24 @@ jobs:
 
       - name: Format compatibility manifests and notes
         if: steps.prepare.outputs.changed == 'true'
-        run: npx oxfmt --write package.json package-lock.json packages/content-model/package.json packages/content-model/CHANGELOG.md
+        run: npx oxfmt --write package.json package-lock.json "packages/$WORKSPACE/package.json" "packages/$WORKSPACE/CHANGELOG.md"
 
       - name: Validate compatibility change
         if: steps.prepare.outputs.changed == 'true'
         run: |
-          if ! npm run quality; then
-            echo '::error title=Compatibility validation failed::The proposed peer range was not prepared for review.'
-            echo '- ❌ Repository quality validation failed.' >> "$GITHUB_STEP_SUMMARY"
-            exit 1
+          if [[ "$DEPENDENCY" == markdownlint ]]; then
+            npm run test:packed --workspace @rm-industries/markdownlint-frontmatter
           fi
+          npm run quality
           echo '- ✅ Repository quality validation passed.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report compatibility validation failure
+        if: failure() && steps.prepare.outputs.changed == 'true'
+        env:
+          TARGET_VERSION: ${{ steps.prepare.outputs.target }}
+        run: |
+          echo "::error title=Compatibility validation failed::See the failed installation or check above."
+          echo "Validation failed for $DEPENDENCY $TARGET_VERSION. See the failed step for details." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify GitHub App configuration
         if: steps.prepare.outputs.changed == 'true'
@@ -156,7 +172,6 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
           APP_USER_ID: ${{ steps.app-user.outputs.id }}
-          DEPENDENCY: ${{ steps.prepare.outputs.dependency }}
           TARGET_VERSION: ${{ steps.prepare.outputs.target }}
         run: |
           dependency_slug=${DEPENDENCY//[^a-zA-Z0-9._-]/-}
@@ -165,7 +180,7 @@ jobs:
           git config user.email "${APP_USER_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
           gh auth setup-git
           git switch -C "$branch"
-          git add package.json package-lock.json packages/content-model/package.json packages/content-model/CHANGELOG.md
+          git add package.json package-lock.json "packages/$WORKSPACE/package.json" "packages/$WORKSPACE/CHANGELOG.md"
           git commit -m "chore: test ${DEPENDENCY} ${TARGET_VERSION} compatibility"
           remote_commit=$(git ls-remote --heads origin "$branch" | cut -f1)
           if [[ -n "$remote_commit" ]]; then
@@ -178,26 +193,28 @@ jobs:
         if: steps.prepare.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          DEPENDENCY: ${{ steps.prepare.outputs.dependency }}
           TARGET_VERSION: ${{ steps.prepare.outputs.target }}
+          PLAN: ${{ steps.prepare.outputs.plan }}
           PACKAGE_VERSION: ${{ steps.prepare.outputs.package-version }}
         run: |
           dependency_slug=${DEPENDENCY//[^a-zA-Z0-9._-]/-}
           branch="automation/peer-${dependency_slug}"
           pull_request=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')
           body_file="${RUNNER_TEMP}/automation-pr-body.md"
+          release='After reviewed merge, the release workflow publishes the prepared content-model patch.'
+          checks='Repository quality passed.'
+          if [[ "$DEPENDENCY" == markdownlint ]]; then
+            release='After reviewed merge, publish markdownlint-frontmatter manually using the protected tag workflow.'
+            checks="Repository quality and packed frontmatter checks passed on markdownlint 0.42.0 and $TARGET_VERSION."
+          fi
           printf '%s\n' \
             '## Summary' \
             '' \
-            "- test ${DEPENDENCY} ${TARGET_VERSION} against the content-model adapter" \
-            '- extend the bounded peer range only after repository validation passes' \
-            "- prepare @rm-industries/content-model ${PACKAGE_VERSION} for protected publication" \
+            "- Validate $DEPENDENCY $TARGET_VERSION for @rm-industries/$WORKSPACE $PACKAGE_VERSION" \
+            "- Peer range: $(jq -r .previousPeerRange <<< "$PLAN") → $(jq -r .nextPeerRange <<< "$PLAN")" \
+            "- $checks" \
             '' \
-            '## Release sequence' \
-            '' \
-            'After this reviewed PR merges, the package release workflow publishes the prepared content-model patch. Compatible template ranges resolve it during fresh installation and monitoring; generator source or range changes require separate review and release.' \
-            '' \
-            'Generated by the peer compatibility automation introduced in #94.' > "$body_file"
+            "$release" > "$body_file"
           if [[ -n "$pull_request" ]]; then
             gh pr edit "$pull_request" --title "Test ${DEPENDENCY} ${TARGET_VERSION} compatibility" --body-file "$body_file"
             pull_request_url=$(gh pr view "$pull_request" --json url --jq .url)
@@ -210,5 +227,5 @@ jobs:
       - name: Report compatible current range
         if: steps.prepare.outputs.changed != 'true'
         run: |
-          echo '::notice title=Peer range current::The registry version is already covered by the content-model peer range.'
+          echo '::notice title=Peer range current::The registry version is already covered by the existing peer range.'
           echo '- ✅ No compatibility update is required.' >> "$GITHUB_STEP_SUMMARY"

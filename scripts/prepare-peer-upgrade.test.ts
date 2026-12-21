@@ -107,3 +107,47 @@ describe('peer upgrade preparation', () => {
     );
   });
 });
+
+describe('markdownlint compatibility', () => {
+  const root = { devDependencies: { markdownlint: '0.42.2' } };
+  const rule = {
+    version: '0.1.1',
+    devDependencies: { markdownlint: '^0.42.2' },
+    peerDependencies: { markdownlint: '^0.42.0' },
+  };
+
+  test('adds only the validated line and writes one patch on retry', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'forge-rule-'));
+    temporaryDirectories.push(cwd);
+    const dir = join(cwd, 'packages/markdownlint-frontmatter');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(cwd, 'package.json'), JSON.stringify(root));
+    await writeFile(join(dir, 'package.json'), JSON.stringify(rule));
+    await writeFile(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## 0.1.1\n');
+    const options = { cwd, dependency: 'markdownlint', targetVersion: '0.45.1', write: true };
+    await expect(preparePeerUpgrade(options)).resolves.toMatchObject({
+      nextPeerRange: '^0.42.0 || ^0.45.1',
+      nextPackageVersion: '0.1.2',
+    });
+    await expect(preparePeerUpgrade(options)).resolves.toMatchObject({
+      changed: false,
+      previousDevelopmentRange: '0.45.1',
+      previousPackageVersion: '0.1.2',
+    });
+    expect(JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'))).toMatchObject({
+      devDependencies: { markdownlint: '^0.45.1' },
+    });
+    await expect(readFile(join(dir, 'CHANGELOG.md'), 'utf8')).resolves.toContain(
+      '## 0.1.2\n\n- Validate markdownlint 0.45.1',
+    );
+  });
+  test.each(['latest', '0.43', '0.43.0-beta.1', 'v0.43.0'])('rejects non-stable or inexact target %s', (target) => {
+    expect(() => createPeerUpgradePlan(root, rule, 'markdownlint', target)).toThrow(/version/);
+  });
+  test('leaves the pin unchanged for a supported patch', () => {
+    expect(createPeerUpgradePlan(root, rule, 'markdownlint', '0.42.9')).toMatchObject({
+      changed: false,
+      nextDevelopmentRange: '0.42.2',
+    });
+  });
+});
