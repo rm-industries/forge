@@ -379,8 +379,18 @@ and an exact stable version, or leave the version empty for npm latest.
 Supported versions need no PR. A new line must pass repository quality and
 packed rule checks on both 0.42.0 and the target. Check the run summary for
 lookup or validation failures. Retry the same target to update the existing
-`automation/peer-markdownlint` PR. After review and merge, publish the
-markdownlint-frontmatter patch manually through the protected tag workflow.
+`automation/peer-markdownlint` PR. Keep using protected tags until maintainers verify
+the npm trusted publisher for `@rm-industries/markdownlint-frontmatter` with
+`package-release.yml` and the main-only `npm-release-auto` environment. Set
+the repository variable `MARKDOWNLINT_TRUSTED_PUBLISHING_VERIFIED` to `true`
+only after verification. Remove it to disable automatic publication.
+
+The merged PR must have an approved review decision. Forge replays the peer
+upgrade and lockfile generation against the merge parent and requires an exact
+match for both manifests, lock and changelog. Any earlier package changes
+since the published tag require a manual baseline. For partial publication,
+rerun the same merge workflow. Matching npm integrity allows recovery of the
+GitHub release. Investigate mismatches and never overwrite an artifact.
 
 Peer automation resolves exact registry versions, reinstalls the proposed root lock
 and tests core/adapters before extending conservative peer bounds. An
@@ -401,12 +411,12 @@ must finish before creating the short-lived Contents/PR-scoped App token using
 to PR code or substitute a personal token. Retry registry, validation or API
 failures rather than bypassing checks or creating competing branches.
 
-Only reviewed merged same-repository App `automation/peer-*` content-model
+Only reviewed merged same-repository App content-model or enabled markdownlint
 patches qualify for publication without a second approval: exact merge SHA, expected file set,
 consecutive stable patch, published predecessor and no unreviewed baseline
 implementation changes. These use main-only `npm-release-auto`;
 ordinary tags retain `npm-release` review. Create-forge, mixed features,
-prereleases and browser/frontmatter releases stay manual. Preserve both trusted-publisher
+prereleases and browser releases stay manual. Preserve both trusted-publisher
 identities and their separate permissions.
 
 Browser Oxfmt Engine Updates coordinates npm Oxfmt, Rust revision, engine/options,

@@ -126,3 +126,42 @@ test('keeps frontmatter releases outside reviewed automatic sources', () => {
     }),
   ).toBeUndefined();
 });
+
+const markdownlint = {
+  ...input,
+  pullRequest: {
+    ...input.pullRequest,
+    head: { ...input.pullRequest.head, ref: 'automation/peer-markdownlint' },
+  },
+  files: input.files.map((file) => file.replace('content-model', 'markdownlint-frontmatter')),
+  versions: { ...input.versions, 'markdownlint-frontmatter': { previous: '1.0.0', current: '1.0.1' } },
+  trustedMarkdownlint: true,
+  approved: true,
+  matchesPlan: () => true,
+};
+
+test('selects only verified, approved markdownlint patches', () => {
+  expect(selectAutomaticRelease(markdownlint)).toBe('markdownlint-frontmatter');
+  for (const change of [
+    { trustedMarkdownlint: false },
+    { approved: false },
+    { matchesPlan: () => false },
+    { files: [...markdownlint.files, 'README.md'] },
+    { versions: { ...markdownlint.versions, 'markdownlint-frontmatter': { previous: '1.0.0', current: '1.0.2' } } },
+    ...[
+      { user: { login: 'other' } },
+      { merge_commit_sha: 'b'.repeat(40) },
+      { head: input.pullRequest.head },
+      { head: { ...markdownlint.pullRequest.head, repo: null } },
+    ].map((change) => ({ pullRequest: { ...markdownlint.pullRequest, ...change } })),
+  ])
+    expect(selectAutomaticRelease({ ...markdownlint, ...change })).toBeUndefined();
+});
+
+test('requires a released frontmatter baseline even for earlier manifest changes', () => {
+  expect(requiresManualBaseline('markdownlint-frontmatter', ['packages/markdownlint-frontmatter/package.json'])).toBe(
+    true,
+  );
+  expect(requiresManualBaseline('markdownlint-frontmatter', [])).toBe(false);
+  expect(selectAutomaticRelease({ ...markdownlint, versions: {} })).toBeUndefined();
+});
