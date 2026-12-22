@@ -1,9 +1,9 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import { site } from '../config/site';
 import Card from '../components/ui/Card.astro';
 import Container from '../components/ui/Container.astro';
 import Eyebrow from '../components/ui/Eyebrow.astro';
+import { site } from '../config/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
 import { resolveSiteHref } from '../lib/paths';
 ---
 
@@ -13,73 +13,138 @@ import { resolveSiteHref } from '../lib/paths';
       <div class="space-y-8">
         <Eyebrow>Built with Forge</Eyebrow>
         <div class="space-y-6">
-          <h1 class="max-w-3xl text-[clamp(3.25rem,7vw,6.5rem)] leading-[0.94] font-bold tracking-[-0.06em] text-balance">Start with the foundation. Own what comes next.</h1>
-          <p class="max-w-2xl text-xl leading-relaxed sm:text-2xl">{site.description} Generate a complete project, commit the source, and shape it around your content.</p>
+          <h1 class="max-w-3xl text-[clamp(3.25rem,7vw,6.5rem)] leading-[0.94] font-bold tracking-[-0.06em] text-balance">
+            Start with the foundation. Own what comes next.
+          </h1>
+          <p class="max-w-2xl text-xl leading-relaxed sm:text-2xl">
+            {site.description} Generate a complete project, commit the source, and shape it around your content.
+          </p>
           <div class="flex flex-wrap gap-3">
-            <a href={resolveSiteHref('/docs/getting-started/')} class="btn btn-primary">Create a site</a>
-            <a href="https://github.com/rm-industries/forge" class="btn btn-outline">View on GitHub</a>
+            <a href={resolveSiteHref('/docs/getting-started/')} class="btn btn-primary">
+              Create a site
+            </a>
+            <a href="https://github.com/rm-industries/forge" class="btn btn-outline">
+              View on GitHub
+            </a>
           </div>
         </div>
       </div>
 
       <!-- This pipeline is Forge's project-specific visual motif; DaisyUI has no equivalent primitive. -->
-      <div class="relative rounded-sm bg-neutral p-6 text-neutral-content shadow-xl sm:p-10" aria-label="Forge workflow: define content, generate a site, and own the source">
-        <div class="absolute inset-0 opacity-20" aria-hidden="true" style="background-image: radial-gradient(currentColor 1px, transparent 1px); background-size: 20px 20px;"></div>
+      <div
+        class="bg-neutral text-neutral-content relative rounded-sm p-6 shadow-xl sm:p-10"
+        aria-label="Forge workflow: define content, generate a site, and own the source"
+      >
+        <div
+          class="absolute inset-0 opacity-20"
+          aria-hidden="true"
+          style="background-image: radial-gradient(currentColor 1px, transparent 1px); background-size: 20px 20px"
+        ></div>
         <div class="relative space-y-8">
           <div class="font-mono text-sm font-medium tracking-[0.12em] uppercase opacity-70">One focused workflow</div>
           <ol class="space-y-4">
-            <li class="flex items-center gap-4 rounded-sm border border-neutral-content/20 bg-neutral-content/5 p-4"><span class="font-mono text-primary">01</span><strong>Define the content</strong></li>
-            <li class="ml-6 flex items-center gap-4 rounded-sm border border-primary/50 bg-primary/15 p-4"><span class="font-mono text-primary">02</span><strong>Generate the site</strong></li>
-            <li class="ml-12 flex items-center gap-4 rounded-sm bg-base-100 p-4 text-base-content"><span class="font-mono font-bold">03</span><strong>Own every file</strong></li>
+            <li class="border-neutral-content/20 bg-neutral-content/5 flex items-center gap-4 rounded-sm border p-4">
+              <span class="text-primary font-mono">01</span>
+              <strong>Define the content</strong>
+            </li>
+            <li class="border-primary/50 bg-primary/15 ml-6 flex items-center gap-4 rounded-sm border p-4">
+              <span class="text-primary font-mono">02</span>
+              <strong>Generate the site</strong>
+            </li>
+            <li class="bg-base-100 text-base-content ml-12 flex items-center gap-4 rounded-sm p-4">
+              <span class="font-mono font-bold">03</span>
+              <strong>Own every file</strong>
+            </li>
           </ol>
-          <code class="block text-sm text-neutral-content/70">npm create @rm-industries/forge</code>
+          <code class="text-neutral-content/70 block text-sm">npm create @rm-industries/forge</code>
         </div>
       </div>
     </section>
 
-    <section id="features" class="space-y-10 border-t border-base-300 pt-10" aria-labelledby="features-title">
+    <section id="features" class="border-base-300 space-y-10 border-t pt-10" aria-labelledby="features-title">
       <div class="grid gap-6 lg:grid-cols-2 lg:gap-12">
         <div class="space-y-4">
           <Eyebrow>One command</Eyebrow>
-          <h2 id="features-title" class="text-[clamp(2.25rem,5vw,4rem)] leading-none font-bold tracking-[-0.045em]">A complete content site, not an empty scaffold</h2>
+          <h2 id="features-title" class="text-[clamp(2.25rem,5vw,4rem)] leading-none font-bold tracking-[-0.045em]">
+            A complete content site, not an empty scaffold
+          </h2>
         </div>
-        <p class="max-w-xl self-end text-lg leading-relaxed">The guide describes the intended create-forge 2.0 release. Check availability before choosing a version. Generated sites support Node.js 22.23.4+, 24.15.0+, or 26.x.</p>
+        <p class="max-w-xl self-end text-lg leading-relaxed">
+          The guide describes the intended create-forge 2.0 release. Check availability before choosing a version.
+          Generated sites support Node.js 22.23.4+, 24.15.0+, or 26.x.
+        </p>
       </div>
 
       <div class="grid gap-6 md:grid-cols-3">
         <Card size="lg">
           <div class="border-primary border-l-4 pl-3 font-mono text-sm font-bold">01 / Content</div>
           <h3 class="card-title text-2xl">One content contract</h3>
-          <p>Define content once and derive typed Astro collections plus Sveltia CMS configuration from the same model.</p>
+          <p>
+            Define content once and derive typed Astro collections plus Sveltia CMS configuration from the same model.
+          </p>
         </Card>
 
         <Card size="lg">
           <div class="border-primary border-l-4 pl-3 font-mono text-sm font-bold">02 / Design</div>
           <h3 class="card-title text-2xl">Accessible presentation</h3>
-          <p>Start with semantic routes, keyboard-tested navigation, local fonts, responsive DaisyUI primitives, and light and dark themes.</p>
+          <p>
+            Start with semantic routes, keyboard-tested navigation, local fonts, responsive DaisyUI primitives, and
+            light and dark themes.
+          </p>
         </Card>
 
         <Card size="lg">
           <div class="border-primary border-l-4 pl-3 font-mono text-sm font-bold">03 / Quality</div>
           <h3 class="card-title text-2xl">Production evidence</h3>
-          <p>Formatting, linting, types, coverage, browser accessibility, and Lighthouse validate the site. Separate security checks support reviewed dependency and workflow updates.</p>
+          <p>
+            Formatting, linting, types, coverage, browser accessibility, and Lighthouse validate the site. Separate
+            security checks support reviewed dependency and workflow updates.
+          </p>
         </Card>
       </div>
       <div class="grid gap-6 md:grid-cols-2">
-        <Card size="lg"><h3 class="card-title text-2xl">Content ready to publish</h3><p>Generated sites include Markdown articles, Sveltia editing, RSS, canonical and social metadata, a sitemap, and base-aware routes. The Forge project website focuses on product documentation.</p></Card>
-        <Card size="lg"><h3 class="card-title text-2xl">Native automation you own</h3><p>Choose GitHub Actions, GitLab CI, or both, with GitHub Pages, GitLab Pages, or Cloudflare Pages deployment. Configure provider permissions, review security checks, and maintain the generated YAML as your source.</p></Card>
+        <Card size="lg">
+          <h3 class="card-title text-2xl">Content ready to publish</h3>
+          <p>
+            Generated sites include Markdown articles, Sveltia editing, RSS, canonical and social metadata, a sitemap,
+            and base-aware routes. The Forge project website focuses on product documentation.
+          </p>
+        </Card>
+        <Card size="lg">
+          <h3 class="card-title text-2xl">Native automation you own</h3>
+          <p>
+            Choose GitHub Actions, GitLab CI, or both, with GitHub Pages, GitLab Pages, or Cloudflare Pages deployment.
+            Configure provider permissions, review security checks, and maintain the generated YAML as your source.
+          </p>
+        </Card>
       </div>
-
     </section>
 
-    <section id="start" class="card rounded-sm border-l-8 border-primary bg-base-200 text-base-content" aria-labelledby="start-title">
+    <section
+      id="start"
+      class="card border-primary bg-base-200 text-base-content rounded-sm border-l-8"
+      aria-labelledby="start-title"
+    >
       <div class="card-body items-start gap-5 p-8 sm:p-12">
         <div class="font-mono text-sm font-medium tracking-[0.12em] uppercase">Owned source</div>
-        <h2 id="start-title" class="card-title max-w-3xl text-[clamp(2.25rem,5vw,4rem)] leading-none tracking-[-0.045em]">Forge creates the project. You control its future.</h2>
-        <p>The initializer, content-model library, browser formatter, and frontmatter lint rule have independent versions and responsibilities. The generator does not manage or overwrite an existing site. Update shared content-model behavior through npm and adopt template improvements as reviewed migrations.</p>
+        <h2
+          id="start-title"
+          class="card-title max-w-3xl text-[clamp(2.25rem,5vw,4rem)] leading-none tracking-[-0.045em]"
+        >
+          Forge creates the project. You control its future.
+        </h2>
+        <p>
+          The initializer, content-model library, browser formatter, and frontmatter lint rule have independent versions
+          and responsibilities. The generator does not manage or overwrite an existing site. Update shared content-model
+          behavior through npm and adopt template improvements as reviewed migrations.
+        </p>
         <div class="card-actions">
-          <a href={resolveSiteHref('/packages/')} class="btn btn-primary">Explore the packages</a>
-          <a href={resolveSiteHref('/docs/')} class="btn btn-outline">Read the documentation</a>
+          <a href={resolveSiteHref('/packages/')} class="btn btn-primary">
+            Explore the packages
+          </a>
+          <a href={resolveSiteHref('/docs/')} class="btn btn-outline">
+            Read the documentation
+          </a>
         </div>
       </div>
     </section>

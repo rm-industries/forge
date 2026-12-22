@@ -5,24 +5,58 @@ import PageIntro from '../components/ui/PageIntro.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<BaseLayout title="Project" description="Find Forge releases, roadmap, contribution, support, security, and licensing information.">
+<BaseLayout
+  title="Project"
+  description="Find Forge releases, roadmap, contribution, support, security, and licensing information."
+>
   <Container class="space-y-10 pb-16">
     <PageIntro eyebrow="Open source" title="Build and improve Forge with RM Industries.">
-      <p>Development, planning, support, and releases are public on GitHub. Security reports use a separate private channel.</p>
+      <p>
+        Development, planning, support, and releases are public on GitHub. Security reports use a separate private
+        channel.
+      </p>
     </PageIntro>
     <section class="prose max-w-3xl">
       <h2>A dependable beginning, owned by you</h2>
-      <p>RM Industries created Forge to connect content modeling, accessible presentation, CMS editing, quality checks, and deployment without taking ownership away from the people building the site. Forge produces ordinary Astro source; teams review, change, and deploy it in their own repository.</p>
-      <p>This project website began with the published Forge generator and is now independently maintained source. It installs outside the monorepo workspaces with its own lockfile and has no CMS, article collection, or feed.</p>
+      <p>
+        RM Industries created Forge to connect content modeling, accessible presentation, CMS editing, quality checks,
+        and deployment without taking ownership away from the people building the site. Forge produces ordinary Astro
+        source; teams review, change, and deploy it in their own repository.
+      </p>
+      <p>
+        This project website began with the published Forge generator and is now independently maintained source. It
+        installs outside the monorepo workspaces with its own lockfile and has no CMS, article collection, or feed.
+      </p>
     </section>
     <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-      <Card href="https://github.com/rm-industries/forge"><h2 class="card-title text-2xl">Repository</h2><p>Inspect the source, package contracts, and current development guidance.</p></Card>
-      <Card href="https://github.com/rm-industries/forge/releases"><h2 class="card-title text-2xl">Releases</h2><p>Review package and project checkpoint history.</p></Card>
-      <Card href="https://github.com/orgs/rm-industries/projects/3"><h2 class="card-title text-2xl">Roadmap</h2><p>Follow planned milestones and current work.</p></Card>
-      <Card href="https://github.com/rm-industries/forge/issues"><h2 class="card-title text-2xl">Issues and support</h2><p>Report reproducible defects or propose focused improvements.</p></Card>
-      <Card href="https://github.com/rm-industries/forge/blob/main/CONTRIBUTING.md"><h2 class="card-title text-2xl">Contributing</h2><p>Prepare a change and run the expected validation.</p></Card>
-      <Card href="https://github.com/rm-industries/forge/security/policy"><h2 class="card-title text-2xl">Security</h2><p>Report vulnerabilities privately and review the disclosure policy.</p></Card>
-      <Card href="https://github.com/rm-industries/forge/blob/main/LICENSE"><h2 class="card-title text-2xl">MIT license</h2><p>Use, modify, and distribute Forge under its open-source license.</p></Card>
+      <Card href="https://github.com/rm-industries/forge">
+        <h2 class="card-title text-2xl">Repository</h2>
+        <p>Inspect the source, package contracts, and current development guidance.</p>
+      </Card>
+      <Card href="https://github.com/rm-industries/forge/releases">
+        <h2 class="card-title text-2xl">Releases</h2>
+        <p>Review package and project checkpoint history.</p>
+      </Card>
+      <Card href="https://github.com/orgs/rm-industries/projects/3">
+        <h2 class="card-title text-2xl">Roadmap</h2>
+        <p>Follow planned milestones and current work.</p>
+      </Card>
+      <Card href="https://github.com/rm-industries/forge/issues">
+        <h2 class="card-title text-2xl">Issues and support</h2>
+        <p>Report reproducible defects or propose focused improvements.</p>
+      </Card>
+      <Card href="https://github.com/rm-industries/forge/blob/main/CONTRIBUTING.md">
+        <h2 class="card-title text-2xl">Contributing</h2>
+        <p>Prepare a change and run the expected validation.</p>
+      </Card>
+      <Card href="https://github.com/rm-industries/forge/security/policy">
+        <h2 class="card-title text-2xl">Security</h2>
+        <p>Report vulnerabilities privately and review the disclosure policy.</p>
+      </Card>
+      <Card href="https://github.com/rm-industries/forge/blob/main/LICENSE">
+        <h2 class="card-title text-2xl">MIT license</h2>
+        <p>Use, modify, and distribute Forge under its open-source license.</p>
+      </Card>
     </div>
   </Container>
 </BaseLayout>
