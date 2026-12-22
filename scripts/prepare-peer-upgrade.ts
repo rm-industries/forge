@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { inc, major, minVersion, minor, satisfies, valid } from 'semver';
+import { inc, major, minVersion, minor, prerelease, satisfies, valid } from 'semver';
 
 type PackageManifest = {
   name?: string;
@@ -49,16 +49,18 @@ export const extendPeerRange = (currentRange: string, version: string, compatibi
 
 export const createPeerUpgradePlan = (
   rootManifest: PackageManifest,
-  contentModelManifest: PackageManifest,
+  workspaceManifest: PackageManifest,
   dependency: string,
   targetVersion: string,
 ): PeerUpgradePlan => {
   const target = requireVersion(targetVersion, 'Target version');
-  const packageVersion = requireVersion(contentModelManifest.version, 'Content-model package version');
+  if (dependency === 'markdownlint' && (valid(target) !== target || prerelease(target)))
+    throw new Error('Expected an exact stable markdownlint version.');
+  const packageVersion = requireVersion(workspaceManifest.version, 'Workspace package version');
   const developmentRange = rootManifest.devDependencies?.[dependency];
-  const peerRange = contentModelManifest.peerDependencies?.[dependency];
+  const peerRange = workspaceManifest.peerDependencies?.[dependency];
   if (!developmentRange) throw new Error(`Root devDependencies does not declare ${dependency}.`);
-  if (!peerRange) throw new Error(`Content-model peerDependencies does not declare ${dependency}.`);
+  if (!peerRange) throw new Error(`Workspace peerDependencies does not declare ${dependency}.`);
 
   const changed = !satisfies(target, peerRange, { includePrerelease: true });
   const nextPackageVersion = changed ? inc(packageVersion, 'patch') : packageVersion;
@@ -68,9 +70,13 @@ export const createPeerUpgradePlan = (
     changed,
     dependency,
     previousDevelopmentRange: developmentRange,
-    nextDevelopmentRange: changed ? `^${target}` : developmentRange,
+    nextDevelopmentRange: changed ? (dependency === 'markdownlint' ? target : `^${target}`) : developmentRange,
     previousPeerRange: peerRange,
-    nextPeerRange: changed ? extendPeerRange(peerRange, target, peerCompatibilityFloors[dependency]) : peerRange,
+    nextPeerRange: changed
+      ? dependency === 'markdownlint'
+        ? `${peerRange} || ^${target}`
+        : extendPeerRange(peerRange, target, peerCompatibilityFloors[dependency])
+      : peerRange,
     previousPackageVersion: packageVersion,
     nextPackageVersion,
     targetVersion: target,
@@ -85,7 +91,7 @@ export const addPeerReleaseNotes = (changelog: string, plan: PeerUpgradePlan) =>
   const heading = `## ${plan.nextPackageVersion}`;
   if (changelog.includes(heading)) return changelog;
   const firstRelease = changelog.indexOf('\n## ');
-  if (firstRelease < 0) throw new Error('Content-model changelog has no release sections.');
+  if (firstRelease < 0) throw new Error('Workspace changelog has no release sections.');
   const notes = `${heading}\n\n- Validate ${plan.dependency} ${plan.targetVersion} and update its supported peer range from\n  \`${plan.previousPeerRange}\` to \`${plan.nextPeerRange}\`.\n`;
   return `${changelog.slice(0, firstRelease + 1)}${notes}\n${changelog.slice(firstRelease + 1)}`;
 };
@@ -102,26 +108,30 @@ export const preparePeerUpgrade = async ({
   write: boolean;
 }) => {
   const rootPath = resolve(cwd, 'package.json');
-  const contentModelPath = resolve(cwd, 'packages/content-model/package.json');
-  const contentModelChangelogPath = resolve(cwd, 'packages/content-model/CHANGELOG.md');
+  const workspace = dependency === 'markdownlint' ? 'markdownlint-frontmatter' : 'content-model';
+  const workspacePath = resolve(cwd, 'packages', workspace, 'package.json');
+  const workspaceChangelogPath = resolve(cwd, 'packages', workspace, 'CHANGELOG.md');
   const rootManifest = await readManifest(rootPath);
-  const contentModelManifest = await readManifest(contentModelPath);
-  const plan = createPeerUpgradePlan(rootManifest, contentModelManifest, dependency, targetVersion);
+  const workspaceManifest = await readManifest(workspacePath);
+  const plan = createPeerUpgradePlan(rootManifest, workspaceManifest, dependency, targetVersion);
 
   if (write && plan.changed) {
     rootManifest.devDependencies = { ...rootManifest.devDependencies, [dependency]: plan.nextDevelopmentRange };
-    contentModelManifest.peerDependencies = {
-      ...contentModelManifest.peerDependencies,
+    workspaceManifest.peerDependencies = {
+      ...workspaceManifest.peerDependencies,
       [dependency]: plan.nextPeerRange,
     };
-    contentModelManifest.version = plan.nextPackageVersion;
-    const changelog = await readFile(contentModelChangelogPath, 'utf8');
+    if (dependency === 'markdownlint') {
+      workspaceManifest.devDependencies = { ...workspaceManifest.devDependencies, markdownlint: `^${targetVersion}` };
+    }
+    workspaceManifest.version = plan.nextPackageVersion;
+    const changelog = await readFile(workspaceChangelogPath, 'utf8');
     await writeManifest(rootPath, rootManifest);
-    await writeManifest(contentModelPath, contentModelManifest);
-    await writeFile(contentModelChangelogPath, addPeerReleaseNotes(changelog, plan));
+    await writeManifest(workspacePath, workspaceManifest);
+    await writeFile(workspaceChangelogPath, addPeerReleaseNotes(changelog, plan));
   }
 
-  return plan;
+  return { ...plan, workspace };
 };
 
 const run = async () => {

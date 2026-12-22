@@ -373,6 +373,30 @@ review. Keep action pins immutable, permissions least-privileged, secrets away
 from untrusted PR code, and network findings separate from deterministic quality.
 Report vulnerabilities privately through [SECURITY.md](SECURITY.md).
 
+Peer Compatibility Updates checks Sveltia and markdownlint independently each
+Friday. To retry, run the workflow on `main` with dependency `markdownlint`
+and an exact stable version, or leave the version empty for npm latest.
+Supported versions need no PR. A new line must pass repository quality and
+packed rule checks on both 0.42.0 and the target. Check the run summary for
+lookup or validation failures. Retry the same target to update the existing
+`automation/peer-markdownlint` PR. Keep using protected tags until maintainers verify
+the npm trusted publisher for `@rm-industries/markdownlint-frontmatter` with
+`package-release.yml` and the main-only `npm-release-auto` environment. Set
+the repository variable `MARKDOWNLINT_TRUSTED_PUBLISHING_VERIFIED` to `true`
+only after verification. Remove it to disable automatic publication.
+
+Both markdownlint and Oxfmt upgrades require a human reviewer with write,
+maintain or admin access to approve the exact PR head. Forge replays the peer
+upgrade and lockfile generation against the merge parent and requires an exact
+match for both manifests, lock and changelog. Any earlier package changes
+since the published tag require a manual baseline. Because
+`packages/markdownlint-frontmatter/test/packed.ts` changed after
+`markdownlint-frontmatter-v0.1.1`, publish the next reviewed frontmatter
+release through the protected tag workflow before enabling automation.
+For partial publication,
+rerun the same merge workflow. Matching npm integrity allows recovery of the
+GitHub release. Investigate mismatches and never overwrite an artifact.
+
 Peer automation resolves exact registry versions, reinstalls the proposed root lock
 and tests core/adapters before extending conservative peer bounds. An
 incompatible peer update is rejected with a recorded reason, not a widened
@@ -392,13 +416,28 @@ must finish before creating the short-lived Contents/PR-scoped App token using
 to PR code or substitute a personal token. Retry registry, validation or API
 failures rather than bypassing checks or creating competing branches.
 
-Only reviewed merged same-repository App `automation/peer-*` content-model
+Reviewed merged same-repository App content-model or enabled markdownlint
 patches qualify for publication without a second approval: exact merge SHA, expected file set,
 consecutive stable patch, published predecessor and no unreviewed baseline
 implementation changes. These use main-only `npm-release-auto`;
 ordinary tags retain `npm-release` review. Create-forge, mixed features,
-prereleases and browser/frontmatter releases stay manual. Preserve both trusted-publisher
+and prereleases stay manual. Preserve both trusted-publisher
 identities and their separate permissions.
+
+Browser Oxfmt automatic publication is disabled by default. Before setting the
+repository variable `BROWSER_OXFMT_AUTO_VERIFIED=true`, verify that npm trusts
+`rm-industries/forge` and `package-release.yml` for `@rm-industries/browser-oxfmt`
+in `npm-release-auto`, that the environment permits only `main`, and that the
+protected tag publisher remains available. Unset the variable to disable it.
+
+Approve the exact App PR head on `automation/oxfmt-<version>` only after reviewing
+formatting and supported options. The merge must reproduce the coordinated
+upgrade from its first parent, including both locks and the upstream revision.
+The previous stable patch baseline must match the published tag and npm version.
+Use a protected tag for migrations, breaking changes or a dirty baseline.
+Retry a partial publication at the same merge SHA. Matching npm integrity skips
+publication and resumes verification. Stop on a mismatch and investigate before
+preparing a new version.
 
 Browser Oxfmt Engine Updates coordinates npm Oxfmt, Rust revision, engine/options,
 locks, package version and changelog. Review output changes after native and
