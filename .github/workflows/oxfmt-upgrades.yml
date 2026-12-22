@@ -135,7 +135,7 @@ jobs:
             "Update native Oxfmt to ${TARGET_VERSION} and prepare browser-oxfmt ${PACKAGE_VERSION}." \
             '' \
             'Validated with repository quality, packed browser parity and native CMS serialization checks.' \
-            'Review formatting changes and supported options before merging. Publication uses the existing protected release process.' > "$body_file"
+            'Review formatting changes and supported options before merging. An approved patch may publish automatically after merge. Use a manual release for breaking changes.' > "$body_file"
           if [[ -n "$pull_request" ]]; then
             pull_request_url=$(gh pr view "$pull_request" --json url --jq .url)
           else

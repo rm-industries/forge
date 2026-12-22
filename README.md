@@ -411,13 +411,28 @@ must finish before creating the short-lived Contents/PR-scoped App token using
 to PR code or substitute a personal token. Retry registry, validation or API
 failures rather than bypassing checks or creating competing branches.
 
-Only reviewed merged same-repository App content-model or enabled markdownlint
+Reviewed merged same-repository App content-model or enabled markdownlint
 patches qualify for publication without a second approval: exact merge SHA, expected file set,
 consecutive stable patch, published predecessor and no unreviewed baseline
 implementation changes. These use main-only `npm-release-auto`;
 ordinary tags retain `npm-release` review. Create-forge, mixed features,
-prereleases and browser releases stay manual. Preserve both trusted-publisher
+and prereleases stay manual. Preserve both trusted-publisher
 identities and their separate permissions.
+
+Browser Oxfmt automatic publication is disabled by default. Before setting the
+repository variable `BROWSER_OXFMT_AUTO_VERIFIED=true`, verify that npm trusts
+`rm-industries/forge` and `package-release.yml` for `@rm-industries/browser-oxfmt`
+in `npm-release-auto`, that the environment permits only `main`, and that the
+protected tag publisher remains available. Unset the variable to disable it.
+
+Approve the exact App PR head on `automation/oxfmt-<version>` only after reviewing
+formatting and supported options. The merge must reproduce the coordinated
+upgrade from its first parent, including both locks and the upstream revision.
+The previous stable patch baseline must match the published tag and npm version.
+Use a protected tag for migrations, breaking changes or a dirty baseline.
+Retry a partial publication at the same merge SHA. Matching npm integrity skips
+publication and resumes verification. Stop on a mismatch and investigate before
+preparing a new version.
 
 Browser Oxfmt Engine Updates coordinates npm Oxfmt, Rust revision, engine/options,
 locks, package version and changelog. Review output changes after native and
