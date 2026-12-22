@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- Verify the packed rule against both the minimum and current supported
+  Markdownlint versions. No rule changes or migration required.
+
 ## 0.1.1
 
 - Update npm discovery keywords and installation documentation. Keep the
