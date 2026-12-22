@@ -153,6 +153,7 @@ const engine = {
     ].map((file) => 'packages/browser-oxfmt/' + file),
   ],
   versions: { ...input.versions, 'browser-oxfmt': { previous: '0.1.5', current: '0.1.6' } },
+  reviewerPermission: () => 'write',
   enginePublishingVerified: true,
   reviews: [
     {
@@ -219,6 +220,7 @@ const markdownlint = {
   files: input.files.map((file) => file.replace('content-model', 'markdownlint-frontmatter')),
   versions: { ...input.versions, 'markdownlint-frontmatter': { previous: '1.0.0', current: '1.0.1' } },
   trustedMarkdownlint: true,
+  reviewerPermission: engine.reviewerPermission,
   reviews: engine.reviews,
   matchesPlan: () => true,
 };
@@ -247,4 +249,17 @@ test('requires a released frontmatter baseline even for earlier manifest changes
   );
   expect(requiresManualBaseline('markdownlint-frontmatter', [])).toBe(false);
   expect(selectAutomaticRelease({ ...markdownlint, versions: {} })).toBeUndefined();
+});
+
+test('requires repository write access for the approving member on both upgrade paths', () => {
+  for (const proposal of [engine, markdownlint]) {
+    for (const permission of ['read', 'triage', undefined, 'write', 'maintain', 'admin']) {
+      const selected = selectAutomaticRelease({
+        ...proposal,
+        reviewerPermission: (login: string) => (login === 'reviewer' ? permission : undefined),
+      });
+      expect(Boolean(selected)).toBe(['write', 'maintain', 'admin'].includes(permission ?? ''));
+    }
+    expect(selectAutomaticRelease({ ...proposal, files: proposal.files.slice(1) })).toBeUndefined();
+  }
 });

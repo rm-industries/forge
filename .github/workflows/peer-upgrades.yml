@@ -204,7 +204,7 @@ jobs:
           release='After reviewed merge, the release workflow publishes the prepared content-model patch.'
           checks='Repository quality passed.'
           if [[ "$DEPENDENCY" == markdownlint ]]; then
-            release='After reviewed merge, publish markdownlint-frontmatter manually using the protected tag workflow.'
+            release='After merge, check the automatic release run for this commit. Use the protected tag workflow if automatic publication was skipped. Retry partial publication on the same run.'
             checks="Repository quality and packed frontmatter checks passed on markdownlint 0.42.0 and $TARGET_VERSION."
           fi
           printf '%s\n' \

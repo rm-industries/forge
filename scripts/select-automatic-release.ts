@@ -17,7 +17,8 @@ type PullRequest = {
   head: { sha?: string; ref: string; repo: { full_name: string } | null };
 };
 type Review = { state: string; commit_id: string; author_association: string; user: { type: string; login: string } };
-function approved(reviews: Review[], head?: string) {
+type ReviewerPermission = (login: string) => string | undefined;
+function approved(reviews: Review[], head: string | undefined, permission?: ReviewerPermission) {
   const decisions = new Map<string, Review>();
   for (const review of reviews) {
     if (review.user.type !== 'User' || !['OWNER', 'MEMBER', 'COLLABORATOR'].includes(review.author_association))
@@ -28,7 +29,12 @@ function approved(reviews: Review[], head?: string) {
   return (
     Boolean(head) &&
     !latest.some((review) => review.state === 'CHANGES_REQUESTED') &&
-    latest.some((review) => review.state === 'APPROVED' && review.commit_id === head)
+    latest.some(
+      (review) =>
+        review.state === 'APPROVED' &&
+        review.commit_id === head &&
+        ['write', 'maintain', 'admin'].includes(permission?.(review.user.login) ?? ''),
+    )
   );
 }
 
@@ -84,6 +90,7 @@ export function selectAutomaticRelease({
   trustedMarkdownlint,
   matchesPlan,
   reviews = [],
+  reviewerPermission,
   enginePublishingVerified = false,
 }: {
   pullRequest: PullRequest;
@@ -95,6 +102,7 @@ export function selectAutomaticRelease({
   trustedMarkdownlint?: boolean;
   matchesPlan?: () => boolean;
   reviews?: Review[];
+  reviewerPermission?: ReviewerPermission;
   enginePublishingVerified?: boolean;
 }) {
   if (!commitShaPattern.test(sha)) throw new Error('Release commit must be a full SHA.');
@@ -121,16 +129,15 @@ export function selectAutomaticRelease({
       !files.includes(`packages/${packageSlug}/CHANGELOG.md`)
     )
       continue;
+    if (
+      packageSlug !== 'content-model' &&
+      (!source.files.every((file) => files.includes(file)) ||
+        !approved(reviews, pullRequest.head.sha, reviewerPermission))
+    )
+      continue;
     if (packageSlug === 'browser-oxfmt') {
       const target = pullRequest.head.ref.slice(source.branch.length);
-      if (
-        !enginePublishingVerified ||
-        valid(target) !== target ||
-        prerelease(target) ||
-        !approved(reviews, pullRequest.head.sha) ||
-        !source.files.every((file) => files.includes(file))
-      )
-        continue;
+      if (!enginePublishingVerified || valid(target) !== target || prerelease(target)) continue;
     }
     const version = versions[packageSlug];
     if (!version) continue;
@@ -145,11 +152,7 @@ export function selectAutomaticRelease({
       return undefined;
     if (
       packageSlug === 'markdownlint-frontmatter' &&
-      (pullRequest.head.ref !== source.branch ||
-        !source.files.every((file) => files.includes(file)) ||
-        !trustedMarkdownlint ||
-        !approved(reviews, pullRequest.head.sha) ||
-        !matchesPlan?.())
+      (pullRequest.head.ref !== source.branch || !trustedMarkdownlint || !matchesPlan?.())
     )
       return undefined;
     return packageSlug;
@@ -315,6 +318,8 @@ async function run() {
     versions,
     enginePublishingVerified,
     reviews,
+    reviewerPermission: (login) =>
+      api(`collaborators/${encodeURIComponent(login)}/permission`).permission as string | undefined,
   });
   if (selected) {
     const previousVersion = versions[selected]!.previous;

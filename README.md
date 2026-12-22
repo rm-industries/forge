@@ -385,10 +385,15 @@ the npm trusted publisher for `@rm-industries/markdownlint-frontmatter` with
 the repository variable `MARKDOWNLINT_TRUSTED_PUBLISHING_VERIFIED` to `true`
 only after verification. Remove it to disable automatic publication.
 
-The merged PR must have an approved review decision. Forge replays the peer
+Both markdownlint and Oxfmt upgrades require a human reviewer with write,
+maintain or admin access to approve the exact PR head. Forge replays the peer
 upgrade and lockfile generation against the merge parent and requires an exact
 match for both manifests, lock and changelog. Any earlier package changes
-since the published tag require a manual baseline. For partial publication,
+since the published tag require a manual baseline. Because
+`packages/markdownlint-frontmatter/test/packed.ts` changed after
+`markdownlint-frontmatter-v0.1.1`, publish the next reviewed frontmatter
+release through the protected tag workflow before enabling automation.
+For partial publication,
 rerun the same merge workflow. Matching npm integrity allows recovery of the
 GitHub release. Investigate mismatches and never overwrite an artifact.
 
