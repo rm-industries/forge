@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6
+
+- Refresh locked Rust build dependencies while retaining Oxfmt 0.82.0.
+  Existing consumers require no migration.
+
 ## 0.1.5
 
 - Update the native Oxfmt engine from 0.78.0 to 0.82.0.
