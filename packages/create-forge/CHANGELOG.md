@@ -2,6 +2,18 @@
 
 All notable changes to `@rm-industries/create-forge` are documented here.
 
+## 2.4.0
+
+- Choose a one-page site with `--starter minimal`. The default starter still
+  includes articles and the CMS.
+- Configure custom daisyUI themes, light-only or dark-only sites, and structured
+  data for generated pages.
+- Configure public site URLs and safer defaults for non-production deployments.
+  Cloudflare Pages setup now names the Wrangler project and checks deployment readiness.
+- Prepare new GitHub repositories for dependency review and Dependabot.
+- Isolate Playwright and Lighthouse previews and wrap long navigation titles.
+- Existing sites need no migration. These changes apply to newly generated projects.
+
 ## 2.3.0
 
 - Generate sites with content-model `^1.2.0`, which supports named Markdown and
