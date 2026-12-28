@@ -96,7 +96,7 @@ try {
     '--prefix',
     consumer,
     join(consumer, packed.filename),
-    'oxfmt@0.82.0',
+    'oxfmt@0.83.0',
     '--cache',
     join(consumer, 'npm-cache'),
   ]);
@@ -184,7 +184,7 @@ try {
         if (!sample) throw Error('No parity cases');
         const { sortTailwindcss: _sortTailwindcss, ...options } = sample.options;
         const resolved = { upstreamVersion: engine.upstreamVersion, options };
-        for (const version of ['0.71.0', '0.73.0']) {
+        for (const version of ['0.71.0', '0.73.0', '0.82.0']) {
           try {
             await format('text', 'article.md', { ...resolved, upstreamVersion: version });
             failures.push(`accepted version ${version}`);
