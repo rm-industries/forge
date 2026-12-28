@@ -4,6 +4,8 @@
 
 - Update the native Oxfmt engine from 0.82.0 to 0.83.0.
 - Format Astro code blocks in Markdown to match the CLI.
+- Upgrade `@rm-industries/browser-oxfmt` to `0.1.7` and `oxfmt` to `0.83.0` together.
+  Review formatting changes in Astro files and fenced Astro examples before committing.
 
 ## 0.1.6
 

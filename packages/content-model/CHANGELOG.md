@@ -2,10 +2,11 @@
 
 All notable changes to `@rm-industries/content-model` are documented here.
 
-## Unreleased
+## 1.2.1
 
 - Extend Sveltia CMS peer compatibility through the 0.273 release line.
 - Preserve named fields on generated entries and collection files with Sveltia CMS 5.26.0.
+- No migration is required. Generated CMS configuration is unchanged.
 
 ## 1.2.0
 
