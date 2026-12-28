@@ -1,6 +1,6 @@
 # Browser Oxfmt
 
-Native Oxfmt 0.82.0 Markdown formatting in a reusable module worker. The package
+Native Oxfmt 0.83.0 Markdown formatting in a reusable module worker. The package
 ships precompiled WebAssembly and maintained wasm-bindgen bindings. Consumer
 installation and website builds need no Rust toolchain.
 
@@ -8,7 +8,7 @@ installation and website builds need no Rust toolchain.
 import { format, engine } from '@rm-industries/browser-oxfmt';
 
 const text = await format(source, 'article.md', {
-  upstreamVersion: '0.82.0',
+  upstreamVersion: '0.83.0',
   options: {
     printWidth: 120,
     tabWidth: 2,
@@ -27,8 +27,8 @@ const text = await format(source, 'article.md', {
 Pass resolved options from the consuming project's authoritative Oxfmt policy.
 Mismatched versions and unsupported options reject. The measured filename
 contract is `.md`; MDX and filename-specific policy resolution are outside this
-package. Supported native embeds are YAML, JavaScript, TypeScript, CSS, and
-nested Markdown. Unsupported languages and malformed embedded programs follow
+package. Supported native embeds are YAML, JavaScript, TypeScript, CSS, Astro,
+and nested Markdown. Unsupported languages and malformed embedded programs follow
 native preservation behavior. Markdown parse failures reject.
 
 **Approved limitation:** browser formatting preserves Tailwind class order.

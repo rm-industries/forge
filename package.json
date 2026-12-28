@@ -65,7 +65,7 @@
     "cspell": "^10.7.0",
     "markdownlint": "0.42.2",
     "markdownlint-cli2": "0.24.2",
-    "oxfmt": "0.82.0",
+    "oxfmt": "0.83.0",
     "oxlint": "^1.98.0",
     "playwright-core": "1.66.1",
     "semver": "^7.8.6",

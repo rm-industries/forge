@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7
+
+- Update the native Oxfmt engine from 0.82.0 to 0.83.0.
+- Format Astro code blocks in Markdown to match the CLI.
+
 ## 0.1.6
 
 - Refresh locked Rust build dependencies while retaining Oxfmt 0.82.0.

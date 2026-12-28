@@ -2,9 +2,13 @@
 //! This module owns the supported embedded-language dispatch, not a formatter implementation.
 
 use oxc_allocator::Allocator;
+use oxc_formatter::{ExpressionLayout, ExpressionRoot, JsEmbeddedIn, JsRoot, JsxMarkup};
 use oxc_formatter_core::{DispatchResponse, FormatSession, InputKind, SessionServices};
 use oxc_formatter_core::{IndentStyle, IndentWidth, LineEnding, LineWidth};
-use oxc_formatter_markdown::{MarkdownFormatOptions, ProseWrap, SingleQuote};
+use oxc_formatter_htmlish::{
+    AstroExpressionPosition, HtmlishFormatOptions, HtmlishVariant, JsInAstroExpression,
+};
+use oxc_formatter_markdown::{MarkdownFormatOptions, ProseWrap};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -26,6 +30,49 @@ struct Options {
     end_of_line: String,
     use_tabs: bool,
     embedded_language_formatting: String,
+}
+
+// Astro delegates expressions to TSX with the surrounding markup already formatted.
+fn js_context(astro: Option<&JsInAstroExpression>) -> (JsRoot, JsEmbeddedIn) {
+    let Some(part) = astro else {
+        return (
+            JsRoot::Program {
+                semicolons: oxc_formatter::ProgramSemicolons::LoneJsxOmitted,
+                layout: oxc_formatter::ProgramLayout::Bare,
+            },
+            JsEmbeddedIn::default(),
+        );
+    };
+    let embedded = JsEmbeddedIn {
+        inlines_code: true,
+        markup_as_html: part.markup_as_html,
+        jsx_markup: Some(JsxMarkup {
+            children: JsInAstroExpression::MARKUP_CHILDREN,
+            reads_raw_text: JsInAstroExpression::READS_RAW_TEXT,
+            js_string_attributes: JsInAstroExpression::JS_STRING_ATTRIBUTES,
+        }),
+        ..Default::default()
+    };
+    let layout = match part.position {
+        AstroExpressionPosition::Child => ExpressionLayout::JsxContainer { child: true },
+        AstroExpressionPosition::Attribute | AstroExpressionPosition::Prop => {
+            ExpressionLayout::JsxContainer { child: false }
+        }
+        AstroExpressionPosition::Spread => ExpressionLayout::JsxSpread,
+        AstroExpressionPosition::Markup => ExpressionLayout::Bare,
+        AstroExpressionPosition::Empty => return (JsRoot::EmptyJsxContainer, embedded),
+    };
+    (
+        JsRoot::Expression(ExpressionRoot {
+            layout,
+            in_parens: part.position.reads_as_one_value(),
+            tailwind_classes: part.tailwind_classes,
+            ends_at_double_brace: false,
+            reads_as_statements: false,
+            host_suffix: 0,
+        }),
+        embedded,
+    )
 }
 
 pub fn format_markdown(source: &[u8], options: &[u8]) -> Result<String, String> {
@@ -63,7 +110,11 @@ pub fn format_markdown(source: &[u8], options: &[u8]) -> Result<String, String> 
             "preserve" => ProseWrap::Preserve,
             _ => return Err("Unsupported proseWrap".into()),
         },
-        single_quote: SingleQuote::from(input.single_quote),
+        quote_style: if input.single_quote {
+            oxc_formatter_markdown::QuoteStyle::Single
+        } else {
+            oxc_formatter_markdown::QuoteStyle::Double
+        },
     };
     let allocator = Allocator::new();
     // Native callers supply their own embed dispatcher; every fence inherits its host Markdown policy.
@@ -80,7 +131,11 @@ pub fn format_markdown(source: &[u8], options: &[u8]) -> Result<String, String> 
                             indent_width: options.indent_width,
                             line_width: options.line_width,
                             line_ending: options.line_ending,
-                            single_quote: input.single_quote.into(),
+                            quote_style: if input.single_quote {
+                                oxc_formatter_yaml::QuoteStyle::Single
+                            } else {
+                                oxc_formatter_yaml::QuoteStyle::Double
+                            },
                             prose_wrap: match options.prose_wrap {
                                 ProseWrap::Always => oxc_formatter_yaml::ProseWrap::Always,
                                 ProseWrap::Never => oxc_formatter_yaml::ProseWrap::Never,
@@ -98,7 +153,11 @@ pub fn format_markdown(source: &[u8], options: &[u8]) -> Result<String, String> 
                             indent_width: options.indent_width,
                             line_width: options.line_width,
                             line_ending: options.line_ending,
-                            single_quote: input.single_quote.into(),
+                            quote_style: if input.single_quote {
+                                oxc_formatter_css::QuoteStyle::Single
+                            } else {
+                                oxc_formatter_css::QuoteStyle::Double
+                            },
                             sort_tailwindcss: input.sort_tailwindcss,
                             ..Default::default()
                         },
@@ -109,12 +168,28 @@ pub fn format_markdown(source: &[u8], options: &[u8]) -> Result<String, String> 
                         oxc_formatter_markdown::format_to_ir(session, request.text, options, false)
                             .ok()
                     }
-                    "ts" | "typescript" | "js" | "javascript" => {
-                        let extension = if matches!(request.language, "ts" | "typescript") {
-                            "ts"
-                        } else {
-                            "js"
+                    "astro" => oxc_formatter_htmlish::format_to_ir(
+                        session,
+                        request.text,
+                        HtmlishFormatOptions {
+                            variant: HtmlishVariant::Astro,
+                            indent_style: options.indent_style,
+                            indent_width: options.indent_width,
+                            line_width: options.line_width,
+                            line_ending: options.line_ending,
+                            ..Default::default()
+                        },
+                        Some(Default::default()),
+                    )
+                    .ok(),
+                    "ts" | "typescript" | "js" | "javascript" | "tsx" => {
+                        let extension = match request.language {
+                            "typescript" => "ts",
+                            "javascript" => "js",
+                            other => other,
                         };
+                        let (root, embedded) =
+                            js_context(request.parent_context_as::<JsInAstroExpression>());
                         oxc_formatter::format_to_ir(
                             session,
                             request.text,
@@ -134,11 +209,9 @@ pub fn format_markdown(source: &[u8], options: &[u8]) -> Result<String, String> 
                                 },
                                 ..Default::default()
                             },
-                            oxc_formatter::JsRoot::Program {
-                                semicolons: oxc_formatter::ProgramSemicolons::LoneJsxOmitted,
-                                layout: oxc_formatter::ProgramLayout::Bare,
-                            },
-                            oxc_formatter::JsEmbeddedIn::default(),
+                            root,
+                            embedded,
+                            request.preformatted,
                         )
                         .ok()
                     }
