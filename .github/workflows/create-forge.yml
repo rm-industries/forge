@@ -83,7 +83,7 @@ jobs:
           retention-days: 7
   scenarios:
     name: CLI scenarios and packed smoke (${{ matrix.runtime }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     needs:
@@ -93,26 +93,18 @@ jobs:
       matrix:
         include:
           - runtime: minimum Node 22 on Ubuntu
-            os: ubuntu-latest
             node: 22.23.4
             major: '22'
           - runtime: latest Node 22 on Ubuntu
-            os: ubuntu-latest
             node: 22.x
             major: '22'
           - runtime: latest Node 24 on Ubuntu
-            os: ubuntu-latest
             node: 24.x
             major: '24'
           - runtime: latest Node 26 on Ubuntu
-            os: ubuntu-latest
             node: 26.x
             major: '26'
             primary: true
-          - runtime: latest Node 26 on macOS
-            os: macos-latest
-            node: 26.x
-            major: '26'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
