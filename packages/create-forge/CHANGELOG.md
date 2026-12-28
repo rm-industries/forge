@@ -12,6 +12,8 @@ All notable changes to `@rm-industries/create-forge` are documented here.
   Cloudflare Pages setup now names the Wrangler project and checks deployment readiness.
 - Prepare new GitHub repositories for dependency review and Dependabot.
 - Isolate Playwright and Lighthouse previews and wrap long navigation titles.
+- Generated projects pin `domutils` 4.1.2 under `css-select` 6 to address two
+  high-severity advisories in SVG processing.
 - Existing sites need no migration. These changes apply to newly generated projects.
 
 ## 2.3.0
