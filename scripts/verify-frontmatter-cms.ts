@@ -118,6 +118,7 @@ try {
   assert.ok(address && typeof address !== 'string');
   await page.goto(`http://127.0.0.1:${address.port}`);
   await page.getByRole('button', { name: 'Start Demo' }).click();
+  await page.getByRole('button', { name: 'Get Started', exact: true }).click();
   const readSaved = () =>
     page.evaluate(async () => {
       let directory = await navigator.storage.getDirectory();

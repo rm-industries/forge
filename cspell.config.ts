@@ -43,6 +43,7 @@ export default defineConfig({
     'Catppuccin',
     'contentinfo',
     'daisyui',
+    'domutils',
     'Fira',
     'fontsource',
     'GHSA',
