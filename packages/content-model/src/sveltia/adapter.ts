@@ -1,4 +1,4 @@
-import type { EntryCollection, Field, FileCollection } from '@sveltia/cms';
+import type { CollectionFile, EntryCollection, Field, FileCollection } from '@sveltia/cms';
 
 import { modelFiles } from '../model-files';
 import type { ContentBody, ContentField, ContentFields, ContentModel, ContentModelRegistry } from '../types';
@@ -128,11 +128,17 @@ const createSveltiaField = (
   return customize ? customize(structuredClone(generated), { collection, path, source: field }) : generated;
 };
 
-type EditableFileCollection = FileCollection & { create: false; delete: false };
+type WithGeneratedFields<T> = Omit<T, 'fields'> & { fields: Field[] };
+type GeneratedEntryCollection = WithGeneratedFields<EntryCollection>;
+type EditableFileCollection = Omit<FileCollection, 'files'> & {
+  create: false;
+  delete: false;
+  files: WithGeneratedFields<CollectionFile>[];
+};
 
 type SveltiaCollection<Model extends ContentModel> = Model extends { storage: 'file' }
   ? EditableFileCollection
-  : EntryCollection;
+  : GeneratedEntryCollection;
 
 export function createSveltiaCollection<Model extends ContentModel>(
   model: Model,
@@ -141,7 +147,7 @@ export function createSveltiaCollection<Model extends ContentModel>(
 export function createSveltiaCollection(
   model: ContentModel,
   options: SveltiaCollectionOptions = {},
-): EntryCollection | EditableFileCollection {
+): GeneratedEntryCollection | EditableFileCollection {
   validateContentModel(model);
 
   const buildFields = ({ fields, body }: { fields: ContentFields; body?: ContentBody | undefined }, path: string) => {
@@ -176,7 +182,7 @@ export function createSveltiaCollection(
     };
   }
 
-  const collection: EntryCollection = {
+  const collection: GeneratedEntryCollection = {
     name: model.name,
     label: model.label,
     label_singular: model.labelSingular,

@@ -340,7 +340,12 @@ test('uses each named file’s fields within one Sveltia collection', () => {
     ],
   });
 
-  expect(createSveltiaCollection(model)).toMatchObject({
+  const collection = createSveltiaCollection(model);
+  expect(collection.files.map((file) => file.fields.map((field) => field.name))).toEqual([
+    ['title', 'body'],
+    ['phone'],
+  ]);
+  expect(collection).toMatchObject({
     name: 'pages',
     create: false,
     delete: false,
