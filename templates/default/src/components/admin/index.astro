@@ -8,7 +8,12 @@ import { site } from '../../config/site';
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
-    <SeoHead noindex title="Content Manager" description={`Content management for ${site.name}.`} canonicalPath="/admin/" />
+    <SeoHead
+      noindex
+      title="Content Manager"
+      description={`Content management for ${site.name}.`}
+      canonicalPath="/admin/"
+    />
     <script>
       import type { ResolvedOptions } from '@rm-industries/browser-oxfmt';
       import { init, registerCustomFormat } from '@sveltia/cms';

@@ -4,13 +4,11 @@ import { siteThemes } from '../../themes/site-theme';
 const followsSystem = siteThemes.length > 1;
 ---
 
-{
-  siteThemes.map((theme) => (
-    <meta
-      name="theme-color"
-      content={theme.browserColor}
-      media={followsSystem ? `(prefers-color-scheme: ${theme.colorScheme})` : undefined}
-    />
-  ))
-}
+{siteThemes.map((theme) => (
+  <meta
+    name="theme-color"
+    content={theme.browserColor}
+    media={followsSystem ? `(prefers-color-scheme: ${theme.colorScheme})` : undefined}
+  />
+))}
 <meta name="color-scheme" content={siteThemes.map((theme) => theme.colorScheme).join(' ')} />

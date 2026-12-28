@@ -15,28 +15,26 @@ const announcements = await getCollection('announcements');
   <Container class="space-y-10 pb-16">
     <h1 class="text-4xl font-bold">Services</h1>
     <ol class="space-y-6">
-      {
-        services.map((service) => (
-          <li>
-            <h2 class="text-2xl font-semibold">{service.data.title}</h2>
-            <p>{service.data.summary}</p>
-          </li>
-        ))
-      }
+      {services.map((service) => (
+        <li>
+          <h2 class="text-2xl font-semibold">{service.data.title}</h2>
+          <p>{service.data.summary}</p>
+        </li>
+      ))}
     </ol>
     <section aria-labelledby="announcements">
-      <h2 id="announcements" class="text-2xl font-semibold">Announcements</h2>
-      {
-        announcements.length > 0 ? (
-          <ul>
-            {announcements.map((announcement) => (
-              <li>{announcement.data.title}</li>
-            ))}
-          </ul>
-        ) : (
-          <p>No announcements yet.</p>
-        )
-      }
+      <h2 id="announcements" class="text-2xl font-semibold">
+        Announcements
+      </h2>
+      {announcements.length > 0 ? (
+        <ul>
+          {announcements.map((announcement) => (
+            <li>{announcement.data.title}</li>
+          ))}
+        </ul>
+      ) : (
+        <p>No announcements yet.</p>
+      )}
     </section>
   </Container>
 </BaseLayout>

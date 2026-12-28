@@ -9,35 +9,36 @@ interface Props extends PageMetadata {
   canonicalPath?: string;
 }
 
-const {
-  title,
-  description = site.description,
-  canonicalPath,
-  type = 'website',
-  publishedTime,
-} = Astro.props;
+const { title, description = site.description, canonicalPath, type = 'website', publishedTime } = Astro.props;
 
 const publicSite = Astro.site;
 if (!publicSite) throw new Error('Canonical metadata requires Astro site configuration.');
 // Request paths are mounted; explicit canonical overrides are logical site routes.
 const canonicalUrl = new URL(
-  canonicalPath === undefined
-    ? Astro.url.pathname
-    : resolveSiteHref(`/${canonicalPath.replace(/^\/+/, '')}`),
+  canonicalPath === undefined ? Astro.url.pathname : resolveSiteHref(`/${canonicalPath.replace(/^\/+/, '')}`),
   publicSite,
 );
 if (canonicalPath !== undefined) {
   canonicalUrl.pathname = `${canonicalUrl.pathname.replace(/\/{2,}/g, '/').replace(/\/$/, '')}/`;
 }
 const pageTitle = title ? `${title} | ${site.name}` : site.name;
-const socialImageUrl = new URL(typeof site.socialImage === 'string' ? resolveSiteHref(site.socialImage) : site.socialImage.src, publicSite);
+const socialImageUrl = new URL(
+  typeof site.socialImage === 'string' ? resolveSiteHref(site.socialImage) : site.socialImage.src,
+  publicSite,
+);
 const { indexable } = deployment();
-const graph = indexable && structuredData(site, {
-  ...Astro.props,
-  root: new URL(resolveSiteHref('/'), publicSite).href,
-  canonical: canonicalUrl.href,
-  image: socialImageUrl.href,
-}, await getPublisherDetails());
+const graph =
+  indexable &&
+  structuredData(
+    site,
+    {
+      ...Astro.props,
+      root: new URL(resolveSiteHref('/'), publicSite).href,
+      canonical: canonicalUrl.href,
+      image: socialImageUrl.href,
+    },
+    await getPublisherDetails(),
+  );
 ---
 
 {(!indexable || Astro.props.noindex || Astro.props.draft) && <meta name="robots" content="noindex, nofollow" />}

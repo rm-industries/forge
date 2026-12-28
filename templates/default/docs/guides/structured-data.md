@@ -56,10 +56,7 @@ To describe a service shown on a page, pass extra nodes to the layout.
 Use absolute URLs for any links you add and unique IDs for referenced nodes.
 
 ```astro
-<BaseLayout
-  title="Cake delivery"
-  structuredDataNodes={[{ '@type': 'Service', name: 'Cake delivery' }]}
->
+<BaseLayout title="Cake delivery" structuredDataNodes={[{ '@type': 'Service', name: 'Cake delivery' }]}>
   <h1>Cake delivery</h1>
   <p>We deliver cakes in Cambridge and Boston.</p>
 </BaseLayout>

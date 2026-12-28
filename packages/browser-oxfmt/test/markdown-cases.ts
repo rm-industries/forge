@@ -107,7 +107,12 @@ const samples: Sample[] = [
   { id: 'unclosed-fence', source: '```ts\nconst x=1\n' },
   { id: 'unicode-crlf', source: '#  Café 👩🏽‍💻\r\n\r\n中文\r\n' },
   { id: 'bom', source: '\ufeff#  Heading\n' },
-  ...['sh', 'bash', 'python', 'text', 'plain', 'mermaid', 'astro', 'unknown-language'].map((language) => ({
+  { id: 'astro-text', source: fence('astro', '  untouched   = "👩🏽‍💻"  ') },
+  {
+    id: 'astro-component',
+    source: fence('astro', '---\nconst title="Hello"\n---\n<section><h1>{title.trim( )}</h1></section>'),
+  },
+  ...['sh', 'bash', 'python', 'text', 'plain', 'mermaid', 'unknown-language'].map((language) => ({
     id: `preserve-${language}`,
     source: fence(language, '  untouched   = "👩🏽‍💻"  '),
     preserve: '  untouched   = "👩🏽‍💻"',
