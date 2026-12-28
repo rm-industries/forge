@@ -19,48 +19,45 @@ const resolvedBrandHref = resolveSiteHref(brandHref);
     <a
       href={resolvedBrandHref}
       class="btn btn-ghost h-auto min-h-10 max-w-full py-2 text-start text-xl wrap-anywhere whitespace-normal"
-      >{brand}</a
     >
+      {brand}
+    </a>
   </div>
 
   <nav class="navbar-end hidden sm:flex" aria-label="Primary navigation">
     <ul class="menu menu-horizontal" role="list">
-      {
-        links.map((item) => {
-          const href = resolveSiteHref(item.href);
-          const isCurrent = isCurrentPath(currentPath, href, item.href === '/');
+      {links.map((item) => {
+        const href = resolveSiteHref(item.href);
+        const isCurrent = isCurrentPath(currentPath, href, item.href === '/');
 
-          return (
-            <li>
-              <a {href} aria-current={isCurrent ? 'page' : undefined} class:list={[isCurrent && 'menu-active']}>
-                {item.label}
-              </a>
-            </li>
-          );
-        })
-      }
+        return (
+          <li>
+            <a {href} aria-current={isCurrent ? 'page' : undefined} class:list={[isCurrent && 'menu-active']}>
+              {item.label}
+            </a>
+          </li>
+        );
+      })}
     </ul>
   </nav>
 
   <div class="navbar-end w-auto shrink-0 sm:hidden">
     <details class="dropdown dropdown-end">
       <summary class="btn btn-ghost">Menu</summary>
-      <nav class="dropdown-content z-10 mt-3 w-52 rounded-box bg-base-200 p-2 shadow" aria-label="Mobile navigation">
+      <nav class="dropdown-content rounded-box bg-base-200 z-10 mt-3 w-52 p-2 shadow" aria-label="Mobile navigation">
         <ul class="menu" role="list">
-          {
-            links.map((item) => {
-              const href = resolveSiteHref(item.href);
-              const isCurrent = isCurrentPath(currentPath, href, item.href === '/');
+          {links.map((item) => {
+            const href = resolveSiteHref(item.href);
+            const isCurrent = isCurrentPath(currentPath, href, item.href === '/');
 
-              return (
-                <li>
-                  <a {href} aria-current={isCurrent ? 'page' : undefined} class:list={[isCurrent && 'menu-active']}>
-                    {item.label}
-                  </a>
-                </li>
-              );
-            })
-          }
+            return (
+              <li>
+                <a {href} aria-current={isCurrent ? 'page' : undefined} class:list={[isCurrent && 'menu-active']}>
+                  {item.label}
+                </a>
+              </li>
+            );
+          })}
         </ul>
       </nav>
     </details>
