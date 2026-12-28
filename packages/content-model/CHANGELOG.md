@@ -2,6 +2,11 @@
 
 All notable changes to `@rm-industries/content-model` are documented here.
 
+## Unreleased
+
+- Extend Sveltia CMS peer compatibility through the 0.273 release line.
+- Preserve named fields on generated entry collections with Sveltia CMS 5.26.0.
+
 ## 1.2.0
 
 - Add named Markdown and JSON file collections with typed, build-validated Astro
